@@ -18,6 +18,14 @@ public final class ViolationLedger {
         return levels.getOrDefault(player, 0);
     }
 
+    public void restore(UUID player, int level) {
+        if (level <= 0) {
+            levels.remove(player);
+            return;
+        }
+        levels.put(player, level);
+    }
+
     public void decay(int amount, Predicate<UUID> engagedInFight) {
         for (UUID player : levels.keySet()) {
             if (engagedInFight.test(player)) {

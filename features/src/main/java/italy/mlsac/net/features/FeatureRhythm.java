@@ -7,6 +7,7 @@ import italy.mlsac.net.bus.EventBus;
 import italy.mlsac.net.bus.Subscription;
 import italy.mlsac.net.config.ConfigApplied;
 import italy.mlsac.net.config.ConfigChangeCause;
+import italy.mlsac.net.config.ConfigReference;
 import italy.mlsac.net.console.LogTopic;
 import italy.mlsac.net.console.PluginLog;
 import italy.mlsac.net.detection.BadPacketObserved;
@@ -40,6 +41,7 @@ final class FeatureRhythm {
     private final MenuDesk menus;
     private final NametagStage nametags;
     private final ProbTracking tracking;
+    private final ConfigReference config;
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final List<TaskTicket> timers = new ArrayList<>();
     private Optional<TaskTicket> decayTimer = Optional.empty();
@@ -53,6 +55,7 @@ final class FeatureRhythm {
         this.menus = menus;
         this.nametags = nametags;
         this.tracking = tracking;
+        this.config = core.config();
     }
 
     void start() {
@@ -70,6 +73,7 @@ final class FeatureRhythm {
                 wiring.admission::purge));
         restartDecay();
         wiring.crystal.start();
+        wiring.sharedBuffers.apply(config.get().core());
     }
 
     void stop() {
@@ -86,6 +90,7 @@ final class FeatureRhythm {
         wiring.removalLog.clear();
         wiring.verdicts.clear();
         wiring.badPackets.clear();
+        wiring.sharedBuffers.stop();
         wiring.roster.clear();
     }
 
@@ -93,6 +98,7 @@ final class FeatureRhythm {
         wiring.settings.refresh(applied.current());
         wiring.legacyResponses.configurationChanged();
         restartDecay();
+        wiring.sharedBuffers.apply(applied.current().core());
         if (applied.cause() == ConfigChangeCause.RELOAD) {
             wiring.director.abandonAll();
             tracking.haltEvery();
@@ -124,6 +130,7 @@ final class FeatureRhythm {
     private void left(UUID player) {
         wiring.enrollment.left(player);
         wiring.admission.departed(player);
+        wiring.sharedBuffers.left(player);
         wiring.badPackets.left(player);
         wiring.punishCooldown.forget(player);
         wiring.reductions.forget(player);
