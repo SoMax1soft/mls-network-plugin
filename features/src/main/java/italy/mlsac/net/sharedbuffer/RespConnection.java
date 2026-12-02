@@ -29,6 +29,7 @@ final class RespConnection implements Closeable {
     private final Socket socket;
     private final InputStream in;
     private final OutputStream out;
+    private final ByteArrayOutputStream lineBuffer = new ByteArrayOutputStream(64);
 
     private RespConnection(Socket socket) throws IOException {
         this.socket = socket;
@@ -106,14 +107,24 @@ final class RespConnection implements Closeable {
     }
 
     private void write(List<String> command) throws IOException {
-        out.write(('*' + Integer.toString(command.size()) + "\r\n").getBytes(StandardCharsets.US_ASCII));
+        header('*', command.size());
         for (String argument : command) {
             byte[] bytes = argument.getBytes(StandardCharsets.UTF_8);
-            out.write(('$' + Integer.toString(bytes.length) + "\r\n").getBytes(StandardCharsets.US_ASCII));
+            header('$', bytes.length);
             out.write(bytes);
             out.write('\r');
             out.write('\n');
         }
+    }
+
+    private void header(char type, int length) throws IOException {
+        out.write(type);
+        String digits = Integer.toString(length);
+        for (int i = 0; i < digits.length(); i++) {
+            out.write(digits.charAt(i));
+        }
+        out.write('\r');
+        out.write('\n');
     }
 
     private Object read() throws IOException {
@@ -161,7 +172,8 @@ final class RespConnection implements Closeable {
     }
 
     private String line() throws IOException {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream bytes = lineBuffer;
+        bytes.reset();
         while (true) {
             int next = in.read();
             if (next < 0) {

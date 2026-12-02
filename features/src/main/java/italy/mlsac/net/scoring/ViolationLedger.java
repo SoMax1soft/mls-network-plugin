@@ -4,6 +4,7 @@ package italy.mlsac.net.scoring;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntUnaryOperator;
 import java.util.function.Predicate;
 
 public final class ViolationLedger {
@@ -18,12 +19,11 @@ public final class ViolationLedger {
         return levels.getOrDefault(player, 0);
     }
 
-    public void restore(UUID player, int level) {
-        if (level <= 0) {
-            levels.remove(player);
-            return;
-        }
-        levels.put(player, level);
+    public void restore(UUID player, IntUnaryOperator update) {
+        levels.compute(player, (id, level) -> {
+            int next = update.applyAsInt(level == null ? 0 : level);
+            return next <= 0 ? null : next;
+        });
     }
 
     public void decay(int amount, Predicate<UUID> engagedInFight) {

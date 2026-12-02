@@ -197,6 +197,65 @@ class SharedBufferSyncTest {
     }
 
     @Test
+    void aLeaveWriteThatLandsAfterTheJoinIsStillAdopted() throws Exception {
+        Server arena = new Server(redis, SharedBufferSync.ADOPT_GRACE_MILLIS);
+        SuspectRecord onLobby = lobby.join(player);
+        lobby.sync.round(0);
+        onLobby.count("ultra", 0.99, before -> 4.0);
+        lobby.sync.round(500);
+
+        SuspectRecord onArena = arena.join(player);
+        arena.sync.round(600);
+        assertEquals(0.0, onArena.buffer());
+        assertEquals(0, arena.sync.tracked());
+        onLobby.count("ultra", 0.99, before -> 6.0);
+        lobby.ledger.raise(player);
+        lobby.leave(player);
+        lobby.sync.round(700);
+
+        arena.sync.round(1_100);
+        assertEquals(0.0, onArena.buffer());
+        arena.sync.round(1_600);
+        assertEquals(6.0, onArena.buffer());
+        assertEquals(1, arena.ledger.level(player));
+        assertEquals(Optional.of(new SharedEntry(6.0, 1)), redis.stored(player));
+    }
+
+    @Test
+    void whatThePlayerGainedBeforeTheStoredEntryWasReadIsKept() throws Exception {
+        redis.values.put(player, new SharedEntry(4.0, 2));
+        Server arena = new Server(redis, SharedBufferSync.ADOPT_GRACE_MILLIS);
+        SuspectRecord onArena = arena.join(player);
+        arena.sync.round(0);
+        onArena.count("ultra", 0.99, before -> before + 1.5);
+        arena.ledger.raise(player);
+        arena.sync.round(1_000);
+
+        assertEquals(5.5, onArena.buffer());
+        assertEquals(3, arena.ledger.level(player));
+        assertEquals(Optional.of(new SharedEntry(5.5, 3)), redis.stored(player));
+    }
+
+    @Test
+    void aPlayerWhoLeavesBeforeTheGraceEndsLeavesTheStoredEntryAlone() throws Exception {
+        redis.values.put(player, new SharedEntry(4.0, 2));
+        Server arena = new Server(redis, SharedBufferSync.ADOPT_GRACE_MILLIS);
+        arena.join(player);
+        arena.sync.round(0);
+        arena.leave(player);
+        arena.sync.round(500);
+        arena.join(player);
+        arena.sync.round(1_000);
+        arena.sync.round(1_500);
+        assertEquals(0, arena.sync.tracked());
+        arena.sync.round(2_000);
+
+        assertEquals(1, arena.sync.tracked());
+        assertEquals(0, redis.writes);
+        assertEquals(Optional.of(new SharedEntry(4.0, 2)), redis.stored(player));
+    }
+
+    @Test
     void entriesSurviveTheirTextForm() {
         SharedEntry entry = new SharedEntry(3.141592653589793, 7);
         assertEquals(Optional.of(entry), SharedEntry.decode(entry.encode()));
@@ -217,7 +276,11 @@ class SharedBufferSyncTest {
         private final SharedBufferSync sync;
 
         private Server(BufferStore store) {
-            this.sync = new SharedBufferSync(roster, ledger, store, KEEP);
+            this(store, 0L);
+        }
+
+        private Server(BufferStore store, long graceMillis) {
+            this.sync = new SharedBufferSync(roster, ledger, store, KEEP, graceMillis);
         }
 
         private SuspectRecord join(UUID id) {

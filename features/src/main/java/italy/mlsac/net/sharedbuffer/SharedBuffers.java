@@ -124,6 +124,7 @@ public final class SharedBuffers {
     private void awaitFinish(ExecutorService executor) {
         try {
             if (!executor.awaitTermination(FINISH_WAIT_MILLIS, TimeUnit.MILLISECONDS)) {
+                executor.shutdownNow();
                 log.warn(LogTopic.DETECTION, "Shared buffer: Redis did not take the last buffers in time");
             }
         } catch (InterruptedException interrupted) {
