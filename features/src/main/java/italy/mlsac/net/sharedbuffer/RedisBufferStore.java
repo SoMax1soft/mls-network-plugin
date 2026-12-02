@@ -33,6 +33,9 @@ public final class RedisBufferStore implements BufferStore {
         command.add("MGET");
         players.forEach(player -> command.add(key(player)));
         Object reply = run(List.of(command)).get(0);
+        if (reply instanceof RespConnection.RespError error) {
+            throw new IOException("Redis refused a read: " + error.message());
+        }
         if (!(reply instanceof List<?> values) || values.size() != players.size()) {
             throw new IOException("unexpected MGET reply from Redis");
         }
