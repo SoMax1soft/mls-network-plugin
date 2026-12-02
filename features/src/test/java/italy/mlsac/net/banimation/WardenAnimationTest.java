@@ -135,13 +135,15 @@ class WardenAnimationTest {
 
         effects.online.remove(player);
         director.quit(player);
-        assertTrue(director.animating(player));
+        assertFalse(director.animating(player));
+        assertTrue(director.anyAnimating());
         while (director.tick(player)) {
             ticks++;
         }
         assertEquals(343, ticks);
         assertEquals(List.of("ban Steve"), effects.commands);
         assertFalse(director.animating(player));
+        assertFalse(director.anyAnimating());
         assertEquals(dropsAtBite, effects.droppedIndexes.size());
         assertFalse(effects.calls.contains("unfreeze"));
         assertTrue(effects.calls.stream().noneMatch(call -> call.startsWith("title")));

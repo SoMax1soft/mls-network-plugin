@@ -14,6 +14,7 @@ import italy.mlsac.net.text.TemplateValues;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -95,9 +96,12 @@ final class DossierPages {
                 .with("scope", now.scope())
                 .with("latest", now.profile().latest());
         ProfileTexts texts = blueprints.profileTexts();
+        CrystalReadout crystal = canvas.crystal();
+        Optional<CrystalSheetTexts> crystalTexts = crystal.module().map(module -> blueprints.crystalTexts());
         load(viewer, blueprint, TemplateValues.of("{PLAYER}", player), query, new MenuReaction.Close(),
                 data -> new ProfileBoard(blueprint, painter, DossierReading.profile(data), texts, times,
-                        now.profile(), player));
+                        now.profile(), player, crystalTexts,
+                        crystalTexts.isPresent() ? crystal.state(player) : Optional.empty()));
     }
 
     private void load(UUID viewer, MenuBlueprint blueprint, TemplateValues titleValues, DossierQuery query,

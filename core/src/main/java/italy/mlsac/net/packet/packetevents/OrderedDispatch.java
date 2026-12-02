@@ -1,12 +1,12 @@
 // Copyright (c) 2026 MLSAC. All Rights Reserved.
 package italy.mlsac.net.packet.packetevents;
 
-import italy.mlsac.net.console.DebugTally;
 import com.github.retrooper.packetevents.event.PacketListener;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.event.PacketSendEvent;
 import com.github.retrooper.packetevents.netty.buffer.ByteBufHelper;
 import com.github.retrooper.packetevents.protocol.player.User;
+import italy.mlsac.net.console.DebugTally;
 import italy.mlsac.net.packet.InboundListener;
 import italy.mlsac.net.packet.InboundPacket;
 import italy.mlsac.net.packet.OutboundListener;
@@ -94,18 +94,18 @@ final class OrderedDispatch implements PacketListener {
 
     @Override
     public void onPacketSend(PacketSendEvent event) {
-        Optional<OutboundDecoders.Entry> entry = outboundDecoders.entryFor(event.getPacketType());
-        if (entry.isEmpty()) {
+        OutboundDecoders.Entry entry = outboundDecoders.entryFor(event.getPacketType());
+        if (entry == null) {
             return;
         }
-        List<OutboundListener<OutboundPacket>> listeners = outbound.get(entry.get().produces());
+        List<OutboundListener<OutboundPacket>> listeners = outbound.get(entry.produces());
         UUID viewer = playerOf(event.getUser());
         if (listeners == null || listeners.isEmpty() || viewer == null) {
             return;
         }
         try {
             PeOutboundContext<OutboundPacket> context =
-                    new PeOutboundContext<>(event, entry.get().decoder().decode(event, viewer));
+                    new PeOutboundContext<>(event, entry.decoder().decode(event, viewer));
             for (OutboundListener<OutboundPacket> listener : listeners) {
                 listener.on(context);
             }

@@ -8,6 +8,7 @@ import italy.mlsac.net.config.ConfigChangeCause;
 import italy.mlsac.net.config.EffectiveConfig;
 import italy.mlsac.net.config.local.LocalConfigException;
 import italy.mlsac.net.console.LogTopic;
+import italy.mlsac.net.crystal.CrystalAssembly;
 import italy.mlsac.net.features.FeaturesAssembly;
 import italy.mlsac.net.module.CoreServices;
 import italy.mlsac.net.module.HostHandles;
@@ -59,7 +60,8 @@ final class PluginRuntime {
         PipelineAssembly pipeline = new PipelineAssembly(services, edition.inputTaps());
         FeaturesAssembly features = new FeaturesAssembly(services, pipeline.ports());
         SuppressionAssembly suppression = new SuppressionAssembly(services, features.ports(), edition.lagExemptions());
-        List<PluginModule> all = new ArrayList<>(List.of(pipeline, features, suppression));
+        List<PluginModule> all = new ArrayList<>(List.of(pipeline, features, suppression,
+                new CrystalAssembly(services, pipeline.ports().bodies())));
         all.addAll(edition.extraModules());
         modules = new ModuleSet(all, core.log);
         modules.registerMessages(core.messages);

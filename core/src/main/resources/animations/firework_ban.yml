@@ -1,0 +1,183 @@
+# MLSAC Animation Engine v2.0 - Firework flash
+# Тема: вокруг игрока в разные стороны взрываются фейерверки, белая вспышка «бум», наказание сразу во вспышке
+# Длительность: 1 секунда (20 тиков), наказание выполняется на 2 тике, в момент вспышки
+
+totalTicks: 20
+punishAtTick: 2
+freezePlayer: false
+levitatePlayer: false
+strikeLightningAtEnd: false
+stripPlayer: false
+
+stages:
+  - name: "Bursts"
+    startTick: 1
+    endTick: 2
+    particles:
+      - particleType: "FIREWORKS_SPARK"
+        shape: "EXPLOSION"
+        intervalTicks: 1
+        count: 8
+        radiusStart: 2.0
+        radiusEnd: 2.8
+        heightOffsetStart: 1.2
+        heightOffsetEnd: 1.4
+        speed: 0.22
+      - particleType: "DUST"
+        shape: "EXPLOSION"
+        intervalTicks: 1
+        count: 5
+        radiusStart: 2.4
+        radiusEnd: 2.4
+        heightOffsetStart: 1.3
+        heightOffsetEnd: 1.3
+        isColored: true
+        red: 255
+        green: 60
+        blue: 90
+        particleSize: 1.6
+        offsetX: 0.35
+        offsetY: 0.35
+        offsetZ: 0.35
+        speed: 0.0
+      - particleType: "DUST"
+        shape: "EXPLOSION"
+        intervalTicks: 1
+        count: 5
+        radiusStart: 2.6
+        radiusEnd: 2.6
+        heightOffsetStart: 1.1
+        heightOffsetEnd: 1.1
+        isColored: true
+        red: 80
+        green: 220
+        blue: 255
+        particleSize: 1.6
+        offsetX: 0.35
+        offsetY: 0.35
+        offsetZ: 0.35
+        speed: 0.0
+      - particleType: "DUST"
+        shape: "EXPLOSION"
+        intervalTicks: 1
+        count: 5
+        radiusStart: 2.2
+        radiusEnd: 2.2
+        heightOffsetStart: 1.5
+        heightOffsetEnd: 1.5
+        isColored: true
+        red: 255
+        green: 200
+        blue: 40
+        particleSize: 1.6
+        offsetX: 0.35
+        offsetY: 0.35
+        offsetZ: 0.35
+        speed: 0.0
+      - particleType: "DUST"
+        shape: "EXPLOSION"
+        intervalTicks: 1
+        count: 5
+        radiusStart: 2.8
+        radiusEnd: 2.8
+        heightOffsetStart: 1.2
+        heightOffsetEnd: 1.2
+        isColored: true
+        red: 180
+        green: 110
+        blue: 255
+        particleSize: 1.6
+        offsetX: 0.35
+        offsetY: 0.35
+        offsetZ: 0.35
+        speed: 0.0
+    sounds:
+      - soundType: "ENTITY_FIREWORK_ROCKET_LARGE_BLAST"
+        playAtTick: 0
+        volume: 2.5
+        pitch: 1.0
+      - soundType: "ENTITY_FIREWORK_ROCKET_BLAST"
+        playAtTick: 0
+        volume: 2.0
+        pitch: 1.3
+
+  - name: "Boom"
+    startTick: 2
+    endTick: 2
+    particles:
+      - particleType: "FLASH"
+        shape: "POINT"
+        intervalTicks: 1
+        count: 1
+        heightOffsetStart: 1.0
+        heightOffsetEnd: 1.0
+        speed: 0.0
+      - particleType: "FLASH"
+        shape: "EXPLOSION"
+        intervalTicks: 1
+        count: 4
+        radiusStart: 1.6
+        radiusEnd: 1.6
+        heightOffsetStart: 1.0
+        heightOffsetEnd: 1.0
+        speed: 0.0
+      - particleType: "DUST"
+        shape: "SPHERE"
+        intervalTicks: 1
+        count: 48
+        radiusStart: 1.3
+        radiusEnd: 1.3
+        heightOffsetStart: 1.0
+        heightOffsetEnd: 1.0
+        isColored: true
+        red: 255
+        green: 255
+        blue: 255
+        particleSize: 2.5
+        speed: 0.0
+      - particleType: "END_ROD"
+        shape: "POINT"
+        intervalTicks: 1
+        count: 40
+        heightOffsetStart: 1.0
+        heightOffsetEnd: 1.0
+        speed: 0.35
+      - particleType: "EXPLOSION_LARGE"
+        shape: "POINT"
+        intervalTicks: 1
+        count: 1
+        heightOffsetStart: 1.0
+        heightOffsetEnd: 1.0
+        speed: 0.0
+    sounds:
+      - soundType: "ENTITY_GENERIC_EXPLODE"
+        playAtTick: 0
+        volume: 3.0
+        pitch: 1.2
+      - soundType: "ENTITY_FIREWORK_ROCKET_LARGE_BLAST"
+        playAtTick: 0
+        volume: 3.0
+        pitch: 0.6
+
+  - name: "Afterglow"
+    startTick: 3
+    endTick: 20
+    particles:
+      - particleType: "FIREWORKS_SPARK"
+        shape: "EXPLOSION"
+        intervalTicks: 4
+        count: 4
+        radiusStart: 2.8
+        radiusEnd: 3.4
+        heightOffsetStart: 1.6
+        heightOffsetEnd: 0.4
+        speed: 0.05
+    sounds:
+      - soundType: "ENTITY_FIREWORK_ROCKET_TWINKLE"
+        playAtTick: 2
+        volume: 2.0
+        pitch: 1.0
+      - soundType: "ENTITY_FIREWORK_ROCKET_TWINKLE_FAR"
+        playAtTick: 8
+        volume: 2.0
+        pitch: 1.1

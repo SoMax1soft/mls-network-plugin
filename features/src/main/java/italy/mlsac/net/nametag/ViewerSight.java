@@ -15,6 +15,7 @@ public final class ViewerSight {
     private final OwnTagSeat seat;
     private final Map<Integer, Sighting> tracked = new HashMap<>();
     private boolean staff;
+    private volatile boolean dormant;
 
     public ViewerSight(OverheadTagPainter renderer, DestroyStyle destroyStyle, SuspectTags tags, boolean staff,
                        int ownEntityNumber) {
@@ -22,11 +23,16 @@ public final class ViewerSight {
         this.destroyStyle = destroyStyle;
         this.tags = tags;
         this.staff = staff;
+        this.dormant = !staff;
         this.seat = new OwnTagSeat(ownEntityNumber);
     }
 
     public synchronized boolean staff() {
         return staff;
+    }
+
+    public boolean dormant() {
+        return dormant;
     }
 
     public synchronized int ownEntityNumber() {
@@ -56,12 +62,14 @@ public final class ViewerSight {
                 tagIds.addAll(sighting.shownTag().entities().numbers());
             }
         }
+        settle();
         return tagIds.isEmpty() ? DestroyReaction.none() : destroyStyle.react(tagIds);
     }
 
     public synchronized void viewReset(ClientStage stage) {
         tracked.clear();
         seat.enter(stage);
+        settle();
     }
 
     public synchronized List<NametagPacket> movedBy(int entityNumber, double dx, double dy, double dz) {
@@ -102,6 +110,7 @@ public final class ViewerSight {
         }
         Sighting own = tracked.remove(seat.entityNumber());
         seat.renumber(entityNumber);
+        settle();
         return hide(own);
     }
 
@@ -133,6 +142,7 @@ public final class ViewerSight {
 
     public synchronized void becomeStaff(List<SeedSighting> seeds) {
         staff = true;
+        dormant = false;
         for (SeedSighting seed : seeds) {
             tags.byEntity(seed.entityNumber()).ifPresent(tag -> tracked.put(seed.entityNumber(),
                     new Sighting(tag.suspect(), seed.entityNumber(), seed.x(), seed.y(), seed.z())));
@@ -141,6 +151,7 @@ public final class ViewerSight {
 
     public synchronized void loseStaff() {
         staff = false;
+        settle();
     }
 
     public synchronized boolean missingOwnTag(NametagLook look) {
@@ -173,6 +184,7 @@ public final class ViewerSight {
         if (!staff) {
             tracked.clear();
         }
+        settle();
         return packets;
     }
 
@@ -191,6 +203,7 @@ public final class ViewerSight {
                 .flatMap(sighting -> sighting.shownTag().entities().numbers().stream()).toList();
         tracked.values().forEach(Sighting::markHidden);
         tracked.clear();
+        settle();
         return ids.isEmpty() ? List.of() : List.of(new NametagPacket.Destroy(ids));
     }
 
@@ -200,6 +213,10 @@ public final class ViewerSight {
 
     public synchronized int trackedCount() {
         return tracked.size();
+    }
+
+    private void settle() {
+        dormant = !staff && tracked.isEmpty();
     }
 
     private boolean ownTagAllowed(NametagLook look) {

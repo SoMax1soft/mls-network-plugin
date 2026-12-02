@@ -110,6 +110,15 @@ public final class NametagDirector {
         return new NametagLook(liveTagConfig(), appearanceRevision);
     }
 
+    private boolean anyStaffViewer() {
+        for (ViewerSight sight : viewers.values()) {
+            if (sight.staff()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public synchronized void periodic() {
         runs++;
         NametagSettings current = settings.get();
@@ -126,8 +135,9 @@ public final class NametagDirector {
         if (runs % STAFF_CHECK_EVERY == 0) {
             changed |= recheckStaff();
         }
+        boolean watched = rebuildAll || anyStaffViewer();
         for (SuspectTags.Tag tag : tags.all()) {
-            if (rebuildAll || ports.historyRevision(tag.suspect()) != tag.historyRevision()) {
+            if (watched && (rebuildAll || ports.historyRevision(tag.suspect()) != tag.historyRevision())) {
                 Optional<NametagPorts.HistoryView> history = ports.history(tag.suspect());
                 long version = history.map(NametagPorts.HistoryView::version).orElse(Long.MIN_VALUE);
                 counters.hologramTextBuilt();
@@ -239,3 +249,4 @@ public final class NametagDirector {
         abstract List<NametagPacket> packets(ViewerSight sight, NametagLook look);
     }
 }
+

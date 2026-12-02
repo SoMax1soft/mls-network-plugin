@@ -52,7 +52,7 @@ public final class UltraPayload {
     }
 
     public static WindowSubmission narrowed(WindowSubmission submission) {
-        Optional<UltraPayload> payload = read(submission.window()).filter(UltraPayload::wide);
+        Optional<UltraPayload> payload = read(submission.sharedWindow()).filter(UltraPayload::wide);
         if (payload.isEmpty()) {
             return submission;
         }

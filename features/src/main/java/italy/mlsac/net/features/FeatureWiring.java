@@ -14,6 +14,9 @@ import italy.mlsac.net.banimation.LibraryStage;
 import italy.mlsac.net.banimation.ParticleNames;
 import italy.mlsac.net.banimation.ScriptReader;
 import italy.mlsac.net.banimation.StageExtras;
+import italy.mlsac.net.config.integrity.BadPacketSettings;
+import italy.mlsac.net.crystaldomain.CrystalDomain;
+import italy.mlsac.net.detection.choice.PlayerModelRoutes;
 import italy.mlsac.net.features.live.AnimationTicker;
 import italy.mlsac.net.features.live.BundledAnimations;
 import italy.mlsac.net.features.live.BusHandoff;
@@ -33,11 +36,10 @@ import italy.mlsac.net.features.live.SuspectFacts;
 import italy.mlsac.net.features.live.VerdictRouting;
 import italy.mlsac.net.features.settings.LiveSettings;
 import italy.mlsac.net.handoff.AuthorityRoute;
+import italy.mlsac.net.handoff.PenaltyAuthority;
 import italy.mlsac.net.integrity.BadPacketStrike;
 import italy.mlsac.net.integrity.BadPacketTally;
 import italy.mlsac.net.integrity.BadPacketWatch;
-import italy.mlsac.net.handoff.PenaltyAuthority;
-import italy.mlsac.net.detection.choice.PlayerModelRoutes;
 import italy.mlsac.net.logbook.Logbook;
 import italy.mlsac.net.logbook.WarnOnce;
 import italy.mlsac.net.module.CoreServices;
@@ -86,6 +88,7 @@ final class FeatureWiring {
     final ViolationLedger ledger = new ViolationLedger();
     final SubscriberSet alertSubscribers = new SubscriberSet();
     final SubscriberSet monitorSubscribers = new SubscriberSet();
+    final SubscriberSet crystalMonitorSubscribers = new SubscriberSet();
     final DirectoryStaff staffRoster;
     final DirectoryLookup lookup;
     final SubscriberBroadcast broadcast;
@@ -108,6 +111,7 @@ final class FeatureWiring {
     final SuspectAdmission admission;
     final ViolationDecayRun decay;
     final SuspectFacts facts;
+    final CrystalDomain crystal;
     final FeaturePorts ports;
 
     FeatureWiring(CoreServices core, PipelinePorts pipeline, FeatureServer server) {
@@ -116,11 +120,12 @@ final class FeatureWiring {
         this.lanes = new SchedulerLanes(core.scheduler(), core.players());
         this.staffRoster = new DirectoryStaff(core.players(), server.staffSounds());
         this.lookup = new DirectoryLookup(core.players());
-        AlertTexts texts = new AlertTexts(core.messages());
+        AlertTexts texts = new AlertTexts(core.messages(), () -> settings.get().scoring().flagThreshold());
         this.broadcast = new SubscriberBroadcast(staffRoster, lanes, () -> settings.get().alerts(),
                 new AlertSoundResolver(server.sounds(), new WarnOnce(log)), texts, log);
         StaffAlerts staffAlerts = new StaffAlerts(alertSubscribers, monitorSubscribers, texts, broadcast);
-        this.enrollment = new StaffEnrollment(alertSubscribers, monitorSubscribers, staffRoster);
+        this.enrollment = new StaffEnrollment(alertSubscribers, monitorSubscribers, crystalMonitorSubscribers,
+                staffRoster);
         this.crossServer = new CrossServerRelay(new CrossServerFeed(texts,
                 model -> settings.get().models().displayName(model), staffRoster, lanes, log));
         this.desk = new PenaltyDesk(core.scheduler(), core.players(), core.notices(), core.backend(), core.clock(),
@@ -132,9 +137,9 @@ final class FeatureWiring {
         this.director = new AnimationDirector(server.animationEffects(),
                 () -> core.random().nextDouble(ANIMATION_CHANCE), log, animationTicker);
         Supplier<PenaltyRules> rules = () -> settings.get().penalties();
-        CommandRunner runner = new CommandRunner(rules, desk, new ServerPenaltyDispatch(desk,
-                new LibraryStage(library, director), desk, core.messages(), rules, log), removalLog, desk, log,
-                server.consoleGate());
+        LibraryStage stage = new LibraryStage(library, director);
+        CommandRunner runner = new CommandRunner(rules, desk, new ServerPenaltyDispatch(desk, stage, desk,
+                core.messages(), rules, log), removalLog, desk, log, server.consoleGate());
         this.rungs = new RungRunner(runner, punishCooldown, desk, log);
         this.maximum = new MaximumPunishment(rules, rungs);
         this.legacyResponses = new LegacyAlertResponses(() -> settings.get().responses(), lanes, reductions,
@@ -148,10 +153,11 @@ final class FeatureWiring {
         DetectionFlow flow = new DetectionFlow(() -> settings.get().scoring(), () -> settings.get().reporting(),
                 new VerdictScreen(() -> settings.get().models(), routes, log), staffAlerts, desk,
                 route, playerThreads, flags, new ModelCheckRelay(core.bus()), log);
-        this.badPackets = new BadPacketWatch(new BadPacketTally(), () -> core.config().get().core().badPackets(),
+        Supplier<BadPacketSettings> badPacketSettings = () -> core.config().get().core().badPackets();
+        this.badPackets = new BadPacketWatch(new BadPacketTally(), badPacketSettings,
                 () -> settings.get().detectionEnabled(), () -> core.clock().monotonicMillis(BAD_PACKET_CLOCK),
                 task -> core.scheduler().submit(TaskLane.BACKGROUND, TaskTiming.immediately(), task),
-                new BadPacketStrike(roster, flow, staffAlerts), roster, log);
+                new BadPacketStrike(roster, flow, staffAlerts, badPacketSettings), roster, log);
         this.verdicts = new VerdictRouting(roster, flow, new UltraIntake(),
                 new LegacyIntake(new LegacySequenceReply(fixedLegacyWindow(core), log)));
         this.admission = new SuspectAdmission(roster, core.players(), core.standings(), core.regions(),
@@ -160,8 +166,12 @@ final class FeatureWiring {
                 player -> routes.routeOf(player).runsLegacy(settings.get().models().ultraMode())
                         && pipeline.combat().inLegacyCombat(player));
         this.facts = new SuspectFacts(roster, ledger, pipeline.aim(), core.packets().clients());
+        this.crystal = new CrystalDomain(new CrystalDomain.Parts(core.bus(), core.scheduler(), core.clock(),
+                core.messages(), core.players(), core.standings(), core.regions(), alertSubscribers,
+                crystalMonitorSubscribers, broadcast, desk, stage, removalLog, punishCooldown, server.consoleGate(),
+                playerThreads, log), core.config().get());
         this.ports = new FeaturePorts(new StagePenalties(rungs), new StaffLines(broadcast, alertSubscribers, desk),
-                new RosterStates(roster, ledger));
+                new RosterStates(roster, ledger), crystal.penalties(), crystal.states());
     }
 
     private static LegacyWindowLength fixedLegacyWindow(CoreServices core) {

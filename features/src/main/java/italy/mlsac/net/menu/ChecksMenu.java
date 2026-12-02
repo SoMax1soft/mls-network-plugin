@@ -13,14 +13,22 @@ public final class ChecksMenu implements OpenMenu {
 
     static final List<String> FALLBACK_LORE = List.of("&7Score {PERCENT}");
     static final String EMPTY_MATERIAL = "BARRIER";
+    static final int CRYSTAL_SLOT = 53;
 
     private final MenuBlueprint blueprint;
     private final FramePainter painter;
     private final SuspectRow suspect;
     private final String emptyName;
+    private final Optional<CrystalSheetTexts> crystal;
     private MenuFrame frame;
 
     public ChecksMenu(MenuBlueprint blueprint, FramePainter painter, SuspectRow suspect, String emptyName) {
+        this(blueprint, painter, suspect, emptyName, Optional.empty());
+    }
+
+    public ChecksMenu(MenuBlueprint blueprint, FramePainter painter, SuspectRow suspect, String emptyName,
+                      Optional<CrystalSheetTexts> crystal) {
+        this.crystal = crystal;
         this.blueprint = blueprint;
         this.painter = painter;
         this.suspect = suspect;
@@ -37,11 +45,14 @@ public final class ChecksMenu implements OpenMenu {
         for (int i = 1; i <= count; i++) {
             items.put(slots.get(i - 1), entry(i, newestFirst.get(i - 1)));
         }
-        if (newestFirst.isEmpty()) {
+        if (newestFirst.isEmpty() && (!crystal.isPresent() || !suspect.crystal().isPresent())) {
             items.put(blueprint.middleListSlot(), painter.item(EMPTY_MATERIAL, emptyName, List.of(), TemplateValues.none()));
         }
         TemplateValues buttonValues = TemplateValues.of("{PLAYER}", suspect.name()).and("{COUNT}", newestFirst.size());
         blueprint.buttons().forEach(button -> painter.button(items, button, buttonValues));
+        if (crystal.isPresent() && CrystalFaces.free(blueprint, CRYSTAL_SLOT)) {
+            items.put(CRYSTAL_SLOT, CrystalFaces.player(painter, crystal.get(), suspect.crystal(), buttonValues));
+        }
         painter.fill(items, blueprint);
         frame = new MenuFrame(painter.title(blueprint.title(), TemplateValues.of("{PLAYER}", suspect.name())),
                 blueprint.size(), items);

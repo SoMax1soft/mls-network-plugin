@@ -13,6 +13,10 @@ public interface PenaltyServer {
 
     void punishReport(PunishEvent event);
 
+    default void punishReport(PunishEvent event, String model) {
+        punishReport(event);
+    }
+
     default void handedOver(String configuredCommand) {
     }
 }

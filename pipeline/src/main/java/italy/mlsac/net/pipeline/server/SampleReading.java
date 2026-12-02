@@ -44,10 +44,13 @@ public final class SampleReading {
         String modeName = complete || interactionRange == null ? nameOf(player.getGameMode()) : null;
         return new PlayerSample(player.getUniqueId(), world.getUID(), player.getEntityId(), capturedAt,
                 at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch(), player.getEyeHeight(),
-                player.getHeight(), player.getWidth(), player.getFallDistance(), player.getAttackCooldown(),
-                player.isValid(), player.isDead(), complete ? posture.read(player) : posture.readStance(player),
-                complete ? hand.material(player) : HandReading.UNREADABLE_HAND,
-                chargePeriod.ticks(player), modeName, interactionRange);
+                player.getHeight(), player.getWidth(),
+                complete ? player.getFallDistance() : 0.0,
+                complete ? player.getAttackCooldown() : 0.0f,
+                player.isValid(), player.isDead(),
+                complete ? posture.read(player) : posture.readStance(player),
+                complete ? hand.material(player) : "unknown",
+                chargePeriod.ticks(slot), modeName, interactionRange);
     }
 
     private static String nameOf(GameMode mode) {

@@ -33,14 +33,21 @@ public final class RegionExemptions {
         if (cached != null && cached.position().equals(position) && clockMillis - cached.at() < CACHE_MILLIS) {
             return cached.exempt();
         }
-        boolean exempt = decide(settings.get(), position);
-        cache.put(player, new Cached(position, clockMillis, exempt));
+        RegionSettings current = settings.get();
+        boolean exempt = decide(current, position);
+        boolean crystalExempt = current.crystalEntries().isEmpty() ? false : decideCrystal(current, position);
+        cache.put(player, new Cached(position, clockMillis, exempt, crystalExempt));
         return exempt;
     }
 
     public boolean lastKnown(UUID player) {
         Cached cached = cache.get(player);
         return cached != null && cached.exempt();
+    }
+
+    public boolean lastKnownCrystal(UUID player) {
+        Cached cached = cache.get(player);
+        return cached != null && cached.crystalExempt();
     }
 
     public void forget(UUID player) {
@@ -69,6 +76,21 @@ public final class RegionExemptions {
         return false;
     }
 
-    private record Cached(BlockPosition position, long at, boolean exempt) {
+    boolean decideCrystal(RegionSettings current, BlockPosition position) {
+        if (!current.enabled() || current.crystalEntries().isEmpty()) {
+            return false;
+        }
+        boolean lookupNeeded = current.crystalNeedsRegionLookup();
+        Optional<String> top = lookupNeeded && lookup.available()
+                ? lookup.topRegion(position) : Optional.empty();
+        for (RegionEntry entry : current.crystalEntries()) {
+            if (entry.exempts(position.worldLabel(), top)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private record Cached(BlockPosition position, long at, boolean exempt, boolean crystalExempt) {
     }
 }

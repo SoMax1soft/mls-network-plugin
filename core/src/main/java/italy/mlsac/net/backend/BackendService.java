@@ -4,9 +4,9 @@ package italy.mlsac.net.backend;
 import italy.mlsac.net.backend.dossier.DossierQuery;
 import italy.mlsac.net.backend.dossier.DossierReply;
 import italy.mlsac.net.backend.request.AlertReport;
-import italy.mlsac.net.backend.request.WindowSubmission;
 import italy.mlsac.net.backend.request.PunishReport;
 import italy.mlsac.net.backend.request.SuppressionReport;
+import italy.mlsac.net.backend.request.WindowSubmission;
 import italy.mlsac.net.backend.session.BackendStatus;
 import italy.mlsac.net.backend.session.RunningSession;
 import italy.mlsac.net.backend.session.SessionSource;
@@ -18,7 +18,6 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 public final class BackendService implements BackendGateway {
-
     private final SessionSource source;
     private final PluginLog log;
     private volatile RunningSession running;
@@ -119,6 +118,13 @@ public final class BackendService implements BackendGateway {
         RunningSession current = running;
         return current == null ? CompletableFuture.completedFuture(new DossierReply.Unavailable())
                 : current.session().dossier(query);
+    }
+
+    @Override
+    public CompletableFuture<FlareReply> scoreFlare(byte[] body) {
+        RunningSession current = running;
+        return current == null ? CompletableFuture.completedFuture(new FlareReply.Unavailable("not initialized"))
+                : current.session().scoreFlare(body);
     }
 
     private void close(RunningSession session) {

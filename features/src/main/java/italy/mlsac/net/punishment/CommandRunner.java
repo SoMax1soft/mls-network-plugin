@@ -7,6 +7,8 @@ import italy.mlsac.net.guard.ConsoleOrder;
 import italy.mlsac.net.guard.PunishedPlayer;
 import italy.mlsac.net.logbook.Logbook;
 import italy.mlsac.net.scoring.FlagContext;
+import italy.mlsac.net.scoring.IntegrityVerdict;
+import italy.mlsac.net.scoring.VerdictOrigin;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -55,7 +57,7 @@ public final class CommandRunner {
         server.handedOver(command.configured());
         command.dispatch(dispatch, target.player(), resolved.get());
         if (command.punishing()) {
-            server.punishReport(new PunishEvent(target.player(), target.playerNick(), target.probability(),
+            report(target, new PunishEvent(target.player(), target.playerNick(), target.probability(),
                     target.buffer(), target.offenceLevel(), command.reportedAction(), command.configured()));
         }
     }
@@ -75,8 +77,16 @@ public final class CommandRunner {
                 + ", kicked instead; configured command was: " + command.configured());
         history.add(record(target, UNSAFE_HISTORY_TEXT));
         server.kickNextTick(target.player(), "MLSAC Detection (VL:" + target.offenceLevel() + ")");
-        server.punishReport(new PunishEvent(target.player(), target.playerNick(), target.probability(),
+        report(target, new PunishEvent(target.player(), target.playerNick(), target.probability(),
                 target.buffer(), target.offenceLevel(), "kick", UNSAFE_REPORTED_COMMAND));
+    }
+
+    private void report(FlagContext target, PunishEvent event) {
+        if (target.origin() == VerdictOrigin.PACKET_INTEGRITY) {
+            server.punishReport(event, IntegrityVerdict.MODEL);
+        } else {
+            server.punishReport(event);
+        }
     }
 
     private KickLogLine record(FlagContext target, String commandText) {

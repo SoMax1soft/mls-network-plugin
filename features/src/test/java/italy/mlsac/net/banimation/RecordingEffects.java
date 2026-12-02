@@ -24,6 +24,15 @@ class RecordingEffects implements AnimationEffects {
     final List<Point> soundPlaces = new ArrayList<>();
     int itemsInInventory = 36;
     RuntimeException failOnSound;
+    RuntimeException failOnDropRest;
+    boolean underCover;
+    int coverAsked;
+
+    @Override
+    public boolean underCover(UUID player) {
+        coverAsked++;
+        return underCover;
+    }
 
     @Override
     public boolean online(UUID player) {
@@ -79,6 +88,9 @@ class RecordingEffects implements AnimationEffects {
 
     @Override
     public void dropRemainingItems(UUID player, int fromIndex, Point at) {
+        if (failOnDropRest != null) {
+            throw failOnDropRest;
+        }
         calls.add("drop-rest " + fromIndex + " at " + at);
     }
 
@@ -136,6 +148,22 @@ class RecordingEffects implements AnimationEffects {
     @Override
     public void removeActor(UUID player) {
         calls.add("actor-remove");
+    }
+
+    @Override
+    public void blast(UUID player, Point at) {
+        calls.add("blast at " + at);
+    }
+
+    @Override
+    public void blastAged(UUID player, int age) {
+        calls.add("blast-age " + age);
+    }
+
+    @Override
+    public void endActors(UUID player) {
+        calls.add("end-actors");
+        removeActor(player);
     }
 
     @Override

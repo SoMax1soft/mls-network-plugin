@@ -87,6 +87,40 @@ class TickEndSpamTest {
     }
 
     @Test
+    void networkStallOfThirtySecondsDeliveredAtOnceIsNeverTouched() {
+        start(ClientTickPace.VANILLA);
+        long at = 0;
+        for (int round = 0; round < 4; round++) {
+            for (int tick = 0; tick < 600; tick++) {
+                at += TICK;
+                send(at);
+            }
+            at += 30 * SECOND;
+            for (int queued = 0; queued < 600; queued++) {
+                send(at + queued * 1_000L);
+            }
+        }
+        assertEquals(0, dropped);
+        assertTrue(reportedAt.isEmpty());
+    }
+
+    @Test
+    void stallCreditStopsAtOneMinute() {
+        start(ClientTickPace.VANILLA);
+        long at = 0;
+        for (int tick = 0; tick < 100; tick++) {
+            at += TICK;
+            send(at);
+        }
+        at += 300 * SECOND;
+        for (int queued = 0; queued < 3_000; queued++) {
+            send(at + queued * 1_000L);
+        }
+        assertTrue(dropped > 0, "dropped " + dropped);
+        assertEquals(1, reportedAt.size());
+    }
+
+    @Test
     void sustainedSixtyPerSecondIsDroppedAndReportedAtMostOncePerSecond() {
         start(ClientTickPace.VANILLA);
         long firstDrop = -1;

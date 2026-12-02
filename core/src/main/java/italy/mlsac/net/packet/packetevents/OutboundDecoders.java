@@ -35,7 +35,7 @@ import italy.mlsac.net.packet.ResetCause;
 import italy.mlsac.net.packet.SpawnKind;
 import italy.mlsac.net.packet.TransactionPingPacket;
 import italy.mlsac.net.packet.ViewResetPacket;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,7 +52,7 @@ final class OutboundDecoders {
     record Entry(Class<? extends OutboundPacket> produces, Decoder decoder) {
     }
 
-    private final Map<PacketTypeCommon, Entry> entries = new HashMap<>();
+    private final Map<PacketType.Play.Server, Entry> entries = new EnumMap<>(PacketType.Play.Server.class);
 
     OutboundDecoders() {
         entries.put(PacketType.Play.Server.PLAYER_POSITION_AND_LOOK, new Entry(PlayerPositionPacket.class,
@@ -108,8 +108,8 @@ final class OutboundDecoders {
         }));
     }
 
-    Optional<Entry> entryFor(PacketTypeCommon type) {
-        return Optional.ofNullable(entries.get(type));
+    Entry entryFor(PacketTypeCommon type) {
+        return entries.get(type);
     }
 
     private static Entry reset(ResetCause cause) {

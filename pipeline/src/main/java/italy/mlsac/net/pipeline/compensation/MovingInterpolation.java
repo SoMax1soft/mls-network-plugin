@@ -53,21 +53,30 @@ public final class MovingInterpolation implements Interpolation {
 
     private void clamp() {
         Box start = boxes.start();
-        double[] x = clampAxis(start.low().x(), start.high().x(), targetPoint.x(), offsets.x());
-        double[] y = clampAxis(start.low().y(), start.high().y(), targetPoint.y(), offsets.y());
-        double[] z = clampAxis(start.low().z(), start.high().z(), targetPoint.z(), offsets.z());
-        boxes.start(new Box(x[0], y[0], z[0], x[1], y[1], z[1]));
+        Vec3 low = start.low();
+        Vec3 high = start.high();
+        boxes.start(new Box(
+                clampedLow(low.x(), high.x(), targetPoint.x(), offsets.x()),
+                clampedLow(low.y(), high.y(), targetPoint.y(), offsets.y()),
+                clampedLow(low.z(), high.z(), targetPoint.z(), offsets.z()),
+                clampedHigh(low.x(), high.x(), targetPoint.x(), offsets.x()),
+                clampedHigh(low.y(), high.y(), targetPoint.y(), offsets.y()),
+                clampedHigh(low.z(), high.z(), targetPoint.z(), offsets.z())));
     }
 
-    private double[] clampAxis(double min, double max, double centre, double offset) {
+    private double clampedLow(double min, double max, double centre, double offset) {
         double low = Math.max(min, centre - offset);
-        double high = Math.min(max, centre + offset);
-        if (low > high) {
-            if (teleport) {
-                return new double[] {min, max};
-            }
-            return new double[] {centre, centre};
+        if (low > Math.min(max, centre + offset)) {
+            return teleport ? min : centre;
         }
-        return new double[] {low, high};
+        return low;
+    }
+
+    private double clampedHigh(double min, double max, double centre, double offset) {
+        double high = Math.min(max, centre + offset);
+        if (Math.max(min, centre - offset) > high) {
+            return teleport ? max : centre;
+        }
+        return high;
     }
 }

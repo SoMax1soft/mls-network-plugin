@@ -66,6 +66,20 @@ class BukkitSightLinesTest {
     }
 
     @Test
+    void aSegmentLongerThanTheLimitIsUnknownAndTheWorldIsNotAsked() {
+        World world = world(Set.of(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 312L, 62_500L), arguments -> null);
+        BukkitSightLines lines = sightLines(world, FixedOwnership.everything());
+        double limit = italy.mlsac.net.pipeline.environment.WorldSightLines.LONGEST_SIGHT_LINE;
+        assertEquals(RayVerdict.UNKNOWN, lines.trace(WORLD, new Vec3(1, 64, 1), new Vec3(5_000, 64, 1)));
+        assertEquals(RayVerdict.UNKNOWN, lines.trace(WORLD, new Vec3(1, 64, 1), new Vec3(1_000_000, 64, 1)));
+        assertEquals(RayVerdict.UNKNOWN, lines.trace(WORLD, new Vec3(1, 64, 1), new Vec3(1 + limit + 0.5, 64, 1)));
+        assertTrue(casts.isEmpty(), "the world must not be asked about an over-long line");
+        assertEquals(RayVerdict.CLEAR, lines.trace(WORLD, new Vec3(1, 64, 1), new Vec3(1 + limit - 0.5, 64, 1)));
+        assertEquals(1, casts.size());
+        assertEquals(limit - 0.5, (double) casts.get(0)[2], 1e-9);
+    }
+
+    @Test
     void castUsesOutlinesWithoutFluidsAlongTheSegment() {
         World world = world(Set.of(0L), arguments -> null);
         BukkitSightLines lines = sightLines(world, FixedOwnership.everything());

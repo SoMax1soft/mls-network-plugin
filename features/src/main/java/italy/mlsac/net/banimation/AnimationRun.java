@@ -4,6 +4,7 @@ package italy.mlsac.net.banimation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 
 public final class AnimationRun {
@@ -15,6 +16,7 @@ public final class AnimationRun {
     private final Optional<Placement> start;
     private final DoubleSupplier random;
     private final Optional<ActorTrack> actor;
+    private final BooleanSupplier underCover;
     private Optional<Placement> lastSeen = Optional.empty();
     private boolean punished;
     private int itemsTaken;
@@ -22,11 +24,26 @@ public final class AnimationRun {
     private int tick;
 
     public AnimationRun(AnimationScript script, String command, Optional<Placement> start, DoubleSupplier random) {
+        this(script, command, start, random, SpotFinder.NONE);
+    }
+
+    public AnimationRun(AnimationScript script, String command, Optional<Placement> start, DoubleSupplier random,
+                        SpotFinder spots) {
+        this(script, command, start, random, spots, () -> false);
+    }
+
+    /**
+     * {@code underCover} tells whether the victim has no open sky over him. It is asked once, on the first tick
+     * (so on the thread that ticks the victim), and only for a script whose actor skips its flight under cover.
+     */
+    public AnimationRun(AnimationScript script, String command, Optional<Placement> start, DoubleSupplier random,
+                        SpotFinder spots, BooleanSupplier underCover) {
         this.script = script;
         this.command = command;
         this.start = start;
         this.random = random;
-        this.actor = script.actor().map(ActorTrack::new);
+        this.actor = script.actor().map(spec -> new ActorTrack(spec, spots));
+        this.underCover = underCover;
     }
 
     public void itemsTaken(int count) {
@@ -77,8 +94,37 @@ public final class AnimationRun {
             return TickPlan.finishedNow();
         }
         lastSeen = seen;
+        if (tick == 1) {
+            strikeAtOnceUnderCover(seen.get());
+        }
         TickPlan plan = plan(seen.get());
         return punished ? plan.withoutVictimCues() : plan;
+    }
+
+    // A flying actor cannot reach a victim who is in a cave, a trap or a pit. The fly-in is skipped then: the run
+    // jumps to its punishment tick with the actor already at the point it would have hit, so the first tick plays
+    // what the script does at the hit (the blast) and the command runs in that same tick.
+    private void strikeAtOnceUnderCover(Placement victim) {
+        if (actor.isEmpty() || script.punishAtTick() <= 1
+                || !script.actor().map(ActorSpec::instantUnderCover).orElse(false) || !underCover.getAsBoolean()) {
+            return;
+        }
+        tick = script.punishAtTick();
+        actor.get().arriveUnseen(victim, strikeHeight());
+    }
+
+    // How high over the victim's feet the scripted flight ends (the last FLY_TO_VICTIM or STRIKE_VICTIM before the hit).
+    private double strikeHeight() {
+        double height = ActorTrack.EYE_HEIGHT / 2;
+        for (ScriptStage stage : script.stages()) {
+            for (ActorCue cue : stage.actorCues()) {
+                boolean flight = cue.action() == ActorAction.FLY_TO_VICTIM || cue.action() == ActorAction.STRIKE_VICTIM;
+                if (flight && stage.fromTick() + cue.cueTick() < script.punishAtTick()) {
+                    height = cue.height();
+                }
+            }
+        }
+        return height;
     }
 
     private TickPlan plan(Placement victim) {
@@ -86,7 +132,7 @@ public final class AnimationRun {
         List<AnimationCue> cues = new ArrayList<>();
         dropNextItem(base, cues);
         move(cues);
-        actor.ifPresent(track -> track.walk(cues));
+        actor.ifPresent(track -> track.walk(victim, cues));
         for (ScriptStage stage : script.stages()) {
             if (stage.activeAt(tick)) {
                 playStage(stage, victim, cues);

@@ -185,6 +185,49 @@ class AnimationTest {
     }
 
     @Test
+    void aFailingCleanUpStillRunsTheCommandAndStillReleasesTheVictim() {
+        effects.online.put(player, origin);
+        AnimationDirector director = new AnimationDirector(effects, () -> 0.5, log);
+        director.start(player, bundled().find("classic_ban").orElseThrow(), "ban a");
+        effects.failOnDropRest = new IllegalStateException("items");
+        effects.online.remove(player);
+        director.quit(player);
+        assertEquals(List.of("ban a"), effects.commands);
+        assertFalse(director.anyAnimating());
+        assertEquals(1, log.severes.size());
+    }
+
+    @Test
+    void aFailingCleanUpAtTheNaturalEndStillRunsTheCommandOnce() {
+        effects.online.put(player, origin);
+        AnimationDirector director = new AnimationDirector(effects, () -> 0.5, log);
+        director.start(player, bundled().find("classic_ban").orElseThrow(), "ban a");
+        effects.failOnDropRest = new IllegalStateException("items");
+        int guard = 0;
+        while (director.tick(player) && guard++ < 10_000) {
+            // run the animation to its end
+        }
+        assertEquals(List.of("ban a"), effects.commands);
+        assertFalse(director.anyAnimating());
+        assertFalse(director.tick(player));
+        assertEquals(List.of("ban a"), effects.commands);
+    }
+
+    @Test
+    void oneFailingCleanUpDoesNotStopTheOthersFromBeingAbandoned() {
+        UUID other = UUID.randomUUID();
+        effects.online.put(player, origin);
+        effects.online.put(other, origin);
+        AnimationDirector director = new AnimationDirector(effects, () -> 0.5, log);
+        director.start(player, bundled().find("classic_ban").orElseThrow(), "ban a");
+        director.start(other, bundled().find("classic_ban").orElseThrow(), "ban b");
+        effects.failOnDropRest = new IllegalStateException("items");
+        assertEquals(2, director.abandonAll());
+        assertFalse(director.anyAnimating());
+        assertTrue(effects.commands.isEmpty());
+    }
+
+    @Test
     void abandonAllRunsNoCommands() {
         effects.online.put(player, origin);
         AnimationDirector director = new AnimationDirector(effects, () -> 0.5, log);

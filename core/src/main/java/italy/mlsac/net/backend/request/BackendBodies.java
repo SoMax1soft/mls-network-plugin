@@ -18,7 +18,8 @@ public final class BackendBodies {
     private static final String ALERT = "alert";
     private static final String PUNISH = "punish";
     private static final String SUPPRESS = "suppress";
-    private static final String UNKNOWN_MODEL = "unknown";
+    private static final int ENVELOPE_CHARS = 1024;
+    private static final int CHARS_PER_NUMBER = 12;
 
     private final JsonWriter writer = JsonWriter.compact();
 
@@ -58,7 +59,7 @@ public final class BackendBodies {
     }
 
     public byte[] punish(RequestIdentity identity, Optional<String> session, PunishReport report) {
-        Incident incident = new Incident(PUNISH, report.player().toString(), report.playerNick(), UNKNOWN_MODEL,
+        Incident incident = new Incident(PUNISH, report.player().toString(), report.playerNick(), report.model(),
                 report.probability(), report.buffer(), report.offenceLevel(), report.action(), report.command());
         return write(incident.appendTo(withSession(base(identity), session)));
     }
@@ -82,11 +83,12 @@ public final class BackendBodies {
     }
 
     public byte[] predict(RequestIdentity identity, Optional<String> session, WindowSubmission request) {
+        String window = request.windowBase64();
         JsonObjectBuilder body = withSession(base(identity), session)
-                .put("playerData", request.windowBase64())
+                .put("playerData", window)
                 .put("playerUuid", request.player().toString())
                 .put("playerName", request.playerNick());
-        return write(body);
+        return writer.writeUtf8(body.build(), window.length() + ENVELOPE_CHARS);
     }
 
     public byte[] predictScrambled(RequestIdentity identity, Optional<String> session, WindowSubmission request,
@@ -96,7 +98,7 @@ public final class BackendBodies {
                 .put("data", data)
                 .put("playerUuid", request.player().toString())
                 .put("playerName", request.playerNick());
-        return write(body);
+        return writer.writeUtf8(body.build(), data.elements().size() * CHARS_PER_NUMBER + ENVELOPE_CHARS);
     }
 
     public byte[] emptyObject() {

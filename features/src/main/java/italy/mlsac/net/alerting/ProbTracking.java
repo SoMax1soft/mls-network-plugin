@@ -4,8 +4,10 @@ package italy.mlsac.net.alerting;
 import italy.mlsac.net.commands.Target;
 import italy.mlsac.net.text.MessageBook;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 public final class ProbTracking {
 
@@ -13,11 +15,18 @@ public final class ProbTracking {
     private final ActionBarPorts ports;
     private final ActionBarText texts;
     private final MessageBook messages;
+    private final Function<UUID, Optional<String>> crystalFrame;
 
     public ProbTracking(ActionBarPorts ports, ActionBarText texts, MessageBook messages) {
+        this(ports, texts, messages, target -> Optional.empty());
+    }
+
+    public ProbTracking(ActionBarPorts ports, ActionBarText texts, MessageBook messages,
+                        Function<UUID, Optional<String>> crystalFrame) {
         this.ports = ports;
         this.texts = texts;
         this.messages = messages;
+        this.crystalFrame = crystalFrame;
     }
 
     public boolean stop(UUID viewer) {
@@ -62,6 +71,10 @@ public final class ProbTracking {
         }
 
         private String frame() {
+            Optional<String> crystal = crystalFrame.apply(target.id());
+            if (crystal.isPresent()) {
+                return crystal.get();
+            }
             return ports.snapshot(target.id())
                     .map(suspect -> texts.build(suspect, ports.offenceLevel(target.id())))
                     .orElseGet(() -> texts.unscored(target.name()));

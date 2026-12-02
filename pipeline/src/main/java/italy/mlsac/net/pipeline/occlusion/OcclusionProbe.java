@@ -115,8 +115,9 @@ public final class OcclusionProbe {
     private double eyeExposure(SightRays bundle, Vec3 eye, Vec3[] targets) {
         int visible = 0;
         for (Vec3 point : targets) {
-            RayVerdict verdict = Math.sqrt(eye.squaredDistanceTo(point)) < SHORTEST_SEGMENT
-                    ? RayVerdict.CLEAR : bundle.trace(eye, point);
+            double length = Math.sqrt(eye.squaredDistanceTo(point));
+            RayVerdict verdict = length < SHORTEST_SEGMENT ? RayVerdict.CLEAR
+                    : tooLong(length) ? RayVerdict.UNKNOWN : bundle.trace(eye, point);
             if (verdict == RayVerdict.UNKNOWN) {
                 return -1.0;
             }
@@ -184,9 +185,18 @@ public final class OcclusionProbe {
     }
 
     private RayVerdict trace(UUID world, Vec3 from, Vec3 to) {
-        if (Math.sqrt(from.squaredDistanceTo(to)) < SHORTEST_SEGMENT) {
+        double length = Math.sqrt(from.squaredDistanceTo(to));
+        if (length < SHORTEST_SEGMENT) {
             return RayVerdict.CLEAR;
         }
+        if (tooLong(length)) {
+            return RayVerdict.UNKNOWN;
+        }
         return rays.trace(world, from, to);
+    }
+
+    // Also true for NaN: a line whose length cannot be told is not traced either.
+    private static boolean tooLong(double length) {
+        return !(length <= WorldSightLines.LONGEST_SIGHT_LINE);
     }
 }

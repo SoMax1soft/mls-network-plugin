@@ -9,7 +9,7 @@ commands:
   mlsac:
     description: MLSAC anticheat commands
     aliases: [ml, mls]
-    usage: /mlsac <alerts|monitor|menu|suspects|punish|profile|reload|status|animation|reinstall|data>
+    usage: /mlsac <alerts|monitor|flare|menu|suspects|punish|profile|reload|status|animation|reinstall|data>
 permissions:
   mlsac.command.alerts:
     description: /mlsac alerts

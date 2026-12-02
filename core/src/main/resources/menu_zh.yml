@@ -158,3 +158,29 @@ gui:
     throttled: "&c请求过多，请一分钟后再试"
     invalid: "&c无效的玩家名"
     busy: "&7仍在加载，请稍候"
+
+  crystal:
+    material: END_CRYSTAL
+    name: "&d水晶 &8(&fFlare&8)"
+    lore:
+      - "&8▪ &7Flare &8» {FLARE_PERCENT}"
+      - "&8▪ &7缓冲 &8» &f{CRYSTAL_BUFFER}%"
+      - "&8▪ &7VL &8» &f{CRYSTAL_VL}"
+      - "&8▪ &7最近类型 &8» &f{CRYSTAL_KIND}"
+      - "&8▪ &7最近的检查:"
+    line: "&8  ▸ &f{KIND} &8» {PERCENT}"
+    none: "&7暂无 Flare 检查"
+    head:
+      - "&8▪ &dFlare &8» {FLARE_PERCENT} &8| &7缓冲 &f{CRYSTAL_BUFFER}% &8| &7VL &f{CRYSTAL_VL}"
+      - "&8▪ &7最近类型 &8» &f{CRYSTAL_KIND}"
+    module:
+      name: "&d水晶 &8(&fFlare&8) &8| &7测试模式"
+      lore:
+        - "&8▪ &7模块 &8» &a已开启"
+        - "&8▪ &7模式 &8» &f{MODE}"
+        - "&8▪ &7正在监视 &8» &f{TRACKED}"
+        - "&8▪ &7检查类型:"
+      kind-on: "&8  ▸ &a✔ &f{KIND}"
+      kind-off: "&8  ▸ &c✘ &7{KIND}"
+      mode-alert: "仅警报"
+      mode-punish: "警报和惩罚"

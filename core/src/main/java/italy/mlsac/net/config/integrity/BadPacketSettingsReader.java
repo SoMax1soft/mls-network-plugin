@@ -17,8 +17,7 @@ public final class BadPacketSettingsReader {
 
     public BadPacketSettings read(ConfigTree file, List<String> warnings) {
         BadPacketSettings defaults = BadPacketSettings.pluginDefaults();
-        boolean enabled = file.value(SECTION + ".enabled").filter(Boolean.class::isInstance)
-                .map(Boolean.class::cast).orElse(defaults.enabled());
+        boolean enabled = flag(file, "enabled", defaults.enabled());
         return new BadPacketSettings(enabled,
                 bounded(file, "alert-threshold", defaults.alertThreshold(), 1, MAX_COUNT, warnings),
                 bounded(file, "window-seconds", defaults.windowSeconds(), 1, MAX_SECONDS, warnings),
@@ -26,7 +25,13 @@ public final class BadPacketSettingsReader {
                 bounded(file, "tick-end-max-per-second", defaults.tickEndsPerSecond(), LOWEST_TICK_END_RATE,
                         MAX_TICK_END_RATE, warnings),
                 bounded(file, "tick-end-burst", defaults.tickEndBurst(), LOWEST_TICK_END_BURST, MAX_TICK_END_BURST,
-                        warnings));
+                        warnings),
+                flag(file, "punish", defaults.punish()));
+    }
+
+    private static boolean flag(ConfigTree file, String key, boolean fallback) {
+        return file.value(SECTION + "." + key).filter(Boolean.class::isInstance).map(Boolean.class::cast)
+                .orElse(fallback);
     }
 
     private static int bounded(ConfigTree file, String key, int fallback, int min, int max, List<String> warnings) {

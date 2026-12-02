@@ -5,6 +5,8 @@ import java.util.concurrent.atomic.LongAdder;
 
 public final class WorkloadCounters {
 
+    public static final boolean METERING = Boolean.getBoolean("mlsac.workload.metering");
+
     private final LongAdder hologramNanos = new LongAdder();
     private final LongAdder hologramPackets = new LongAdder();
     private final LongAdder hologramTextBuilds = new LongAdder();

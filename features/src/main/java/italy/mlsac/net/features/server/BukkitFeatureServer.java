@@ -78,7 +78,7 @@ public final class BukkitFeatureServer implements FeatureServer {
     private final NametagWire wire;
     private final OpenMenus openMenus = new OpenMenus();
     private final EventSubscriptions subscriptions = new EventSubscriptions();
-    private final AnimationEffects animationEffects;
+    private final BukkitAnimationEffects animationEffects;
     private NametagPorts nametagPorts;
     private NametagPacketFollower follower;
     private IncomingActionShield actionShield;
@@ -193,6 +193,8 @@ public final class BukkitFeatureServer implements FeatureServer {
         subscriptions.register(plugin, new MenuClickRouting(hooks.menus(), openMenus));
         subscriptions.attach(plugin, new AnimationLockdown(hooks.animations(),
                 new LockdownTable(new InventoryResync(threads)).actions()));
+        subscriptions.attach(plugin, animationEffects.teleports().watching(hooks.animations()));
+        subscriptions.attach(plugin, animationEffects.leftovers());
         subscriptions.register(plugin, new ReducedDamageWatch(hooks.reductions(),
                 () -> core.clock().wallMillis(DAMAGE_CLOCK)));
         if (nametagPorts != null && !core.platform().folia()) {

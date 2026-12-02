@@ -1,6 +1,7 @@
 // Copyright (c) 2026 MLSAC. All Rights Reserved.
 package italy.mlsac.net.pipeline.server;
 
+import italy.mlsac.net.pipeline.environment.WorldSightLines;
 import italy.mlsac.net.pipeline.geometry.Vec3;
 
 public final class SightSegment {
@@ -45,6 +46,10 @@ public final class SightSegment {
 
     public boolean tooShort() {
         return length < SHORTEST_LENGTH;
+    }
+
+    public boolean tooLong() {
+        return !(length <= WorldSightLines.LONGEST_SIGHT_LINE);
     }
 
     public double directionX() {

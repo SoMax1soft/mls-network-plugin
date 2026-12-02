@@ -2,6 +2,7 @@
 package italy.mlsac.net.pipeline.engine;
 
 import italy.mlsac.net.console.DebugTally;
+import italy.mlsac.net.pipeline.compensation.AcknowledgedBody;
 import italy.mlsac.net.pipeline.compensation.ClientSightRewind;
 import italy.mlsac.net.pipeline.compensation.CompensatedViewer;
 import italy.mlsac.net.pipeline.compensation.CompensationBook;
@@ -17,7 +18,10 @@ import italy.mlsac.net.pipeline.player.ClientVersion;
 import italy.mlsac.net.pipeline.player.ServerSamples;
 import italy.mlsac.net.pipeline.player.VersionNames;
 import italy.mlsac.net.pipeline.rows.RowProducer;
+import italy.mlsac.net.pipeline.turn.PlayerTurn;
 import italy.mlsac.net.pipeline.ultra.LiveStreams;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -58,8 +62,8 @@ public final class DataPipeline implements PipelineInput {
                 ports.ultraWindows(), turns.epoch());
         this.legacy = new LegacyCollector(ports.switches(), ports.backend(), ports.standing(), ports.legacyWindows(),
                 turns.epoch());
-        this.tickCycle = new TickCycle(ports.states(), ports.switches(), samples, taps, live, legacy,
-                compensation, turns);
+        this.tickCycle = new TickCycle(ports.states(), ports.switches(), samples, taps, live, legacy, compensation,
+                turns);
     }
 
     public PlayerTurns turns() {
@@ -69,8 +73,12 @@ public final class DataPipeline implements PipelineInput {
     @Override
     public void enabled() {
         for (UUID player : ports.states().connectedPlayers()) {
-            synchronized (turns.of(player)) {
+            PlayerTurn turn = turns.of(player);
+            turn.lock();
+            try {
                 compensation.track(player, ports.connections().viewSeed(player));
+            } finally {
+                turn.unlock();
             }
         }
     }
@@ -214,6 +222,22 @@ public final class DataPipeline implements PipelineInput {
     @Override
     public void pingWritten(UUID viewer, int transactionId) {
         compensation.pingWritten(viewer, transactionId);
+    }
+
+    public Optional<Vec3> acknowledgedPosition(UUID viewer, int entityNumber) {
+        CompensatedViewer tracked = compensation.viewerOrNull(viewer);
+        AcknowledgedBody body = tracked == null ? null : tracked.entityOrNull(entityNumber);
+        return body == null ? Optional.empty() : Optional.of(body.acknowledgedPosition());
+    }
+
+    public Optional<Map<Integer, Vec3>> acknowledgedPositions(UUID viewer) {
+        CompensatedViewer tracked = compensation.viewerOrNull(viewer);
+        if (tracked == null) {
+            return Optional.empty();
+        }
+        Map<Integer, Vec3> out = new HashMap<>();
+        tracked.forEachEntity((entityNumber, body) -> out.put(entityNumber, body.acknowledgedPosition()));
+        return Optional.of(out);
     }
 
     @Override

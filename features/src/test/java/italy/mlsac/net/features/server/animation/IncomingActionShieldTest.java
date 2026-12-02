@@ -58,8 +58,20 @@ class IncomingActionShieldTest {
         assertEquals(List.of(true, false), seenCancelled);
     }
 
+    @Test
+    void anAnimationThatLeavesTheInventoryAloneDoesNotBlockActions() {
+        shield.listen(packets);
+        assertEquals(AnimationLaunch.STARTED, director.start(SUSPECT, freeScript(), "say done"));
+        assertTrue(director.holds(SUSPECT));
+        assertFalse(packets.receive(new PlayerActionPacket(SUSPECT, PlayerActionKind.WINDOW_CLICK)));
+    }
+
     private static AnimationScript stillScript() {
-        return new AnimationScript("still", 20, false, false, false, 0, -1, Optional.empty(), List.of());
+        return new AnimationScript("still", 20, false, false, true, 0, -1, Optional.empty(), List.of());
+    }
+
+    private static AnimationScript freeScript() {
+        return new AnimationScript("free", 20, false, false, false, 0, -1, Optional.empty(), List.of());
     }
 
     private static AnimationEffects standingEffects() {

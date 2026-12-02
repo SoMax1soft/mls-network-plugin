@@ -40,6 +40,16 @@ public interface PacketSender {
         moveVirtual(viewer, entityNumber, dx, dy, dz);
     }
 
+    default void moveVirtualLooking(UUID viewer, int entityNumber, double dx, double dy, double dz, float yaw,
+                                    float pitch) {
+        moveVirtualFacing(viewer, entityNumber, dx, dy, dz, yaw);
+    }
+
+    default void teleportVirtualLooking(UUID viewer, int entityNumber, double x, double y, double z, float yaw,
+                                        float pitch) {
+        teleportVirtual(viewer, entityNumber, x, y, z);
+    }
+
     default void playVirtualEvent(UUID viewer, int entityNumber, byte event) {
     }
 

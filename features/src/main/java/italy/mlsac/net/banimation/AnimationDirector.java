@@ -29,16 +29,20 @@ public final class AnimationDirector {
 
     public AnimationLaunch start(UUID player, AnimationScript script, String command) {
         if (!effects.online(player)) {
-            effects.runCommand(command);
+            run(command);
             return AnimationLaunch.RAN_COMMAND_NOW;
         }
-        AnimationRun run = new AnimationRun(script, command, effects.location(player), random);
+        AnimationRun run = new AnimationRun(script, command, effects.location(player), random,
+                (victim, distance) -> effects.standingSpot(player, victim, distance),
+                () -> effects.underCover(player));
         if (runs.putIfAbsent(player, run) != null) {
             return AnimationLaunch.ALREADY_ANIMATING;
         }
-        effects.closeInventory(player);
-        effects.resyncInventory(player);
-        effects.resyncInventoryNextTick(player);
+        if (script.unequipVictim()) {
+            effects.closeInventory(player);
+            effects.resyncInventory(player);
+            effects.resyncInventoryNextTick(player);
+        }
         if (script.holdVictimStill()) {
             effects.freeze(player, FreezeSpec.of(script));
         }
@@ -82,7 +86,14 @@ public final class AnimationDirector {
     }
 
     public boolean animating(UUID player) {
-        return runs.containsKey(player);
+        AnimationRun run = runs.get(player);
+        return run != null && !run.punished() && run.script().unequipVictim();
+    }
+
+    /** True while this player is in an animation whose punishment has not run yet. */
+    public boolean holds(UUID player) {
+        AnimationRun run = runs.get(player);
+        return run != null && !run.punished();
     }
 
     public boolean anyAnimating() {
@@ -93,7 +104,7 @@ public final class AnimationDirector {
         int abandoned = 0;
         for (Map.Entry<UUID, AnimationRun> entry : Map.copyOf(runs).entrySet()) {
             if (runs.remove(entry.getKey(), entry.getValue())) {
-                cleanUp(entry.getKey(), entry.getValue());
+                cleanUpContained(entry.getKey(), entry.getValue());
                 abandoned++;
             }
         }
@@ -110,7 +121,7 @@ public final class AnimationDirector {
             effects.dropRemainingItems(player, run.dropped(), spot.get().point());
         }
         run.markPunished();
-        effects.runCommand(run.command());
+        run(run.command());
         listener.detached(player, spot.get(), () -> tick(player));
         return true;
     }
@@ -119,24 +130,42 @@ public final class AnimationDirector {
         if (!runs.remove(player, run)) {
             return;
         }
-        cleanUp(player, run);
+        cleanUpContained(player, run);
         if (!run.punished()) {
-            effects.runCommand(run.command());
+            run(run.command());
+        }
+    }
+
+    // The run has left the books by now: if a clean-up step threw past this point nobody would run the command.
+    private void cleanUpContained(UUID player, AnimationRun run) {
+        try {
+            cleanUp(player, run);
+        } catch (RuntimeException failure) {
+            log.severe("[Animation] Clean-up after the ban animation failed for " + player
+                    + ", its command still runs", failure);
+        }
+    }
+
+    // A blank command is a staff test (/mlsac animation test): the animation plays and nobody is punished.
+    private void run(String command) {
+        if (command != null && !command.isBlank()) {
+            effects.runCommand(command);
         }
     }
 
     private void cleanUp(UUID player, AnimationRun run) {
-        listener.ended(player);
-        if (run.script().actor().isPresent() || run.punished()) {
-            effects.removeActor(player);
-        }
-        Optional<Point> dropAt = run.start().map(Placement::point)
-                .or(() -> effects.location(player).map(Placement::point));
-        if (run.holdsItems()) {
-            dropAt.ifPresent(point -> effects.dropRemainingItems(player, run.dropped(), point));
-        }
-        if (run.script().holdVictimStill() && effects.online(player)) {
-            effects.unfreeze(player);
+        try {
+            listener.ended(player);
+            if (run.script().actor().isPresent() || run.punished()) {
+                effects.endActors(player);
+            }
+            Optional<Point> dropAt = run.start().map(Placement::point)
+                    .or(() -> effects.location(player).map(Placement::point));
+            if (run.holdsItems()) {
+                dropAt.ifPresent(point -> effects.dropRemainingItems(player, run.dropped(), point));
+            }
+        } finally {
+            effects.release(player, run.script().holdVictimStill());
         }
     }
 }

@@ -37,6 +37,10 @@ public final class WindowSubmission {
         return window.clone();
     }
 
+    public byte[] sharedWindow() {
+        return window;
+    }
+
     public int windowLength() {
         return window.length;
     }

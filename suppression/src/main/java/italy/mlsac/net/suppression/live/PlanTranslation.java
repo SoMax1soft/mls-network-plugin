@@ -4,6 +4,8 @@ package italy.mlsac.net.suppression.live;
 import italy.mlsac.net.config.EffectiveConfig;
 import italy.mlsac.net.config.response.PrankRule;
 import italy.mlsac.net.config.suppression.BufferRule;
+import italy.mlsac.net.config.suppression.CommandAction;
+import italy.mlsac.net.config.suppression.CommandPreset;
 import italy.mlsac.net.config.suppression.SuppressionAction;
 import italy.mlsac.net.config.suppression.SuppressionSettings;
 import italy.mlsac.net.config.suppression.SuppressionStep;
@@ -31,12 +33,38 @@ public final class PlanTranslation {
         return config.suppression().map(settings -> plan(settings, config));
     }
 
+    public Optional<SuppressionPlan> translateCrystal(EffectiveConfig config) {
+        if (!config.crystal().enabled()) {
+            return Optional.empty();
+        }
+        return config.crystal().suppression()
+                .map(settings -> plan(flagsOnly(settings), config, config.crystal().violation().threshold()));
+    }
+
+    static SuppressionSettings flagsOnly(SuppressionSettings settings) {
+        List<SuppressionStep> steps = settings.steps().stream()
+                .map(step -> new SuppressionStep(step.flag(),
+                        step.actions().stream().filter(PlanTranslation::kickOrBan).toList()))
+                .filter(step -> !step.actions().isEmpty())
+                .toList();
+        return new SuppressionSettings(settings.repeatLast(), steps, false, List.of());
+    }
+
+    private static boolean kickOrBan(SuppressionAction action) {
+        return action instanceof CommandAction command
+                && (command.preset() == CommandPreset.KICK || command.preset() == CommandPreset.BAN);
+    }
+
     private SuppressionPlan plan(SuppressionSettings settings, EffectiveConfig config) {
+        return plan(settings, config, config.violation().threshold());
+    }
+
+    private SuppressionPlan plan(SuppressionSettings settings, EffectiveConfig config, double capacity) {
         FlagLadder ladder = new FlagLadder(LadderRepeat.fromSwitch(settings.repeatLast()),
                 settings.steps().stream().map(this::step).toList());
         BufferRules buffer = new BufferRules(BufferFiring.fromSwitch(settings.bufferEnabled()),
                 settings.bufferRules().stream().map(this::rule).toList());
-        return new SuppressionPlan(ladder, buffer, Capacity.ofThreshold(config.violation().threshold()),
+        return new SuppressionPlan(ladder, buffer, Capacity.ofThreshold(capacity),
                 TrickTunings.fromLegacyEntries(trickEntries(config.alertResponses().prankRules())),
                 ConsoleEcho.fromSwitch(config.alerts().console()));
     }

@@ -26,4 +26,8 @@ public interface MenuCanvas {
     Optional<SuspectRow> suspect(UUID player);
 
     boolean online(UUID player);
+
+    default CrystalReadout crystal() {
+        return CrystalReadout.OFF;
+    }
 }

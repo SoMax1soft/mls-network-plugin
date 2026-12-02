@@ -63,6 +63,9 @@ public final class NametagPacketFollower {
     }
 
     private InboundListener<MovementPacket> meteredInbound(InboundListener<MovementPacket> listener) {
+        if (!WorkloadCounters.METERING) {
+            return listener;
+        }
         return context -> {
             long began = System.nanoTime();
             try {
@@ -74,6 +77,9 @@ public final class NametagPacketFollower {
     }
 
     private <P extends OutboundPacket> OutboundListener<P> metered(OutboundListener<P> listener) {
+        if (!WorkloadCounters.METERING) {
+            return listener;
+        }
         return context -> {
             long began = System.nanoTime();
             try {
@@ -91,12 +97,12 @@ public final class NametagPacketFollower {
 
     void spawned(OutboundContext<EntitySpawnPacket> context) {
         EntitySpawnPacket packet = context.packet();
-        if (context.cancelled()) {
+        ViewerSight sight = live(context);
+        if (sight == null) {
             return;
         }
-        directors.get().ifPresent(director -> director.sight(packet.viewer()).ifPresent(sight -> sendAfter(context,
-                packet.viewer(), sight.spawned(packet.entityNumber(), packet.x(), packet.y(), packet.z(),
-                        director.currentLook()))));
+        directors.get().ifPresent(director -> sendAfter(context, packet.viewer(),
+                sight.spawned(packet.entityNumber(), packet.x(), packet.y(), packet.z(), director.currentLook())));
     }
 
     void destroyed(OutboundContext<EntityDestroyPacket> context) {
@@ -116,7 +122,7 @@ public final class NametagPacketFollower {
     }
 
     void reset(OutboundContext<ViewResetPacket> context) {
-        ViewerSight sight = live(context);
+        ViewerSight sight = any(context);
         if (sight != null) {
             sight.viewReset(context.packet().cause() == ResetCause.CONFIGURATION_START ? ClientStage.CONFIGURING
                     : ClientStage.IN_WORLD);
@@ -168,7 +174,7 @@ public final class NametagPacketFollower {
         }
         Optional<NametagDirector> director = directors.get();
         ViewerSight sight = director.isPresent() ? director.get().sightOrNull(packet.player()) : null;
-        if (sight == null) {
+        if (sight == null || sight.dormant()) {
             return;
         }
         List<NametagPacket> follow = sight.ownMoved(packet.x(), packet.y(), packet.z());
@@ -178,6 +184,11 @@ public final class NametagPacketFollower {
     }
 
     private ViewerSight live(OutboundContext<? extends OutboundPacket> context) {
+        ViewerSight sight = any(context);
+        return sight == null || sight.dormant() ? null : sight;
+    }
+
+    private ViewerSight any(OutboundContext<? extends OutboundPacket> context) {
         if (context.cancelled()) {
             return null;
         }

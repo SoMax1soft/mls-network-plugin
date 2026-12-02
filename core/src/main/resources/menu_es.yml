@@ -158,3 +158,29 @@ gui:
     throttled: "&cDemasiadas solicitudes, inténtalo en un minuto"
     invalid: "&cNombre de jugador no válido"
     busy: "&7Todavía cargando, espera un momento"
+
+  crystal:
+    material: END_CRYSTAL
+    name: "&dCristales &8(&fFlare&8)"
+    lore:
+      - "&8▪ &7Flare &8» {FLARE_PERCENT}"
+      - "&8▪ &7Búfer &8» &f{CRYSTAL_BUFFER}%"
+      - "&8▪ &7VL &8» &f{CRYSTAL_VL}"
+      - "&8▪ &7Último tipo &8» &f{CRYSTAL_KIND}"
+      - "&8▪ &7Últimas comprobaciones:"
+    line: "&8  ▸ &f{KIND} &8» {PERCENT}"
+    none: "&7Aún no hay comprobaciones de Flare"
+    head:
+      - "&8▪ &dFlare &8» {FLARE_PERCENT} &8| &7búfer &f{CRYSTAL_BUFFER}% &8| &7VL &f{CRYSTAL_VL}"
+      - "&8▪ &7Último tipo &8» &f{CRYSTAL_KIND}"
+    module:
+      name: "&dCristales &8(&fFlare&8) &8| &7modo de prueba"
+      lore:
+        - "&8▪ &7Módulo &8» &aactivado"
+        - "&8▪ &7Modo &8» &f{MODE}"
+        - "&8▪ &7Vigilados ahora &8» &f{TRACKED}"
+        - "&8▪ &7Tipos:"
+      kind-on: "&8  ▸ &a✔ &f{KIND}"
+      kind-off: "&8  ▸ &c✘ &7{KIND}"
+      mode-alert: "solo alertas"
+      mode-punish: "alertas y castigos"

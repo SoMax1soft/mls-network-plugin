@@ -7,6 +7,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 final class TickEndBudget {
     static final long REPORT_EVERY_NANOS = 1_000_000_000L;
+    static final long STALL_NANOS = 1_000_000_000L;
+    static final double MAX_STALL_SECONDS = 60.0;
 
     private final Map<UUID, Bucket> buckets = new ConcurrentHashMap<>();
 
@@ -36,7 +38,13 @@ final class TickEndBudget {
 
         synchronized TickEndSpend spend(long nanos, TickEndAllowance allowance) {
             if (nanos > refilledAt) {
-                tokens = Math.min(allowance.burst(), tokens + (nanos - refilledAt) / 1e9 * allowance.perSecond());
+                long gap = nanos - refilledAt;
+                double earned = gap / 1e9 * allowance.perSecond();
+                double cap = allowance.burst();
+                if (gap >= STALL_NANOS) {
+                    cap = Math.max(cap, Math.min(earned, MAX_STALL_SECONDS * allowance.perSecond()));
+                }
+                tokens = Math.max(tokens, Math.min(cap, tokens + earned));
                 refilledAt = nanos;
             }
             if (tokens >= 1.0) {

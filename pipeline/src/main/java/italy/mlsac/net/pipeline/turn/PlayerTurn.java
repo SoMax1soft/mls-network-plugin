@@ -2,10 +2,13 @@
 package italy.mlsac.net.pipeline.turn;
 
 import java.util.Arrays;
+import java.util.concurrent.locks.ReentrantLock;
 
 public final class PlayerTurn {
+
     private static final TurnPart[] PARTS = TurnPart.values();
 
+    private final ReentrantLock lock = new ReentrantLock();
     private final TurnEpoch epochs;
     private final Object[] parts = new Object[PARTS.length];
     private long epoch = Long.MIN_VALUE;
@@ -16,6 +19,18 @@ public final class PlayerTurn {
 
     public PlayerTurn(TurnEpoch epochs) {
         this.epochs = epochs;
+    }
+
+    public void lock() {
+        lock.lock();
+    }
+
+    public boolean tryLock() {
+        return lock.tryLock();
+    }
+
+    public void unlock() {
+        lock.unlock();
     }
 
     public Object part(TurnPart part) {

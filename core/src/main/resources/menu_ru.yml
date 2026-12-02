@@ -158,3 +158,29 @@ gui:
     throttled: "&cСлишком много запросов, попробуйте через минуту"
     invalid: "&cНеверное имя игрока"
     busy: "&7Ещё загружается, подождите"
+
+  crystal:
+    material: END_CRYSTAL
+    name: "&dКристаллы &8(&fFlare&8)"
+    lore:
+      - "&8▪ &7Flare &8» {FLARE_PERCENT}"
+      - "&8▪ &7Буфер &8» &f{CRYSTAL_BUFFER}%"
+      - "&8▪ &7VL &8» &f{CRYSTAL_VL}"
+      - "&8▪ &7Последний вид &8» &f{CRYSTAL_KIND}"
+      - "&8▪ &7Последние проверки:"
+    line: "&8  ▸ &f{KIND} &8» {PERCENT}"
+    none: "&7Проверок Flare нет"
+    head:
+      - "&8▪ &dFlare &8» {FLARE_PERCENT} &8| &7буфер &f{CRYSTAL_BUFFER}% &8| &7VL &f{CRYSTAL_VL}"
+      - "&8▪ &7Последний вид &8» &f{CRYSTAL_KIND}"
+    module:
+      name: "&dКристаллы &8(&fFlare&8) &8| &7тестовый режим"
+      lore:
+        - "&8▪ &7Модуль &8» &aвключён"
+        - "&8▪ &7Режим &8» &f{MODE}"
+        - "&8▪ &7Под наблюдением &8» &f{TRACKED}"
+        - "&8▪ &7Виды проверок:"
+      kind-on: "&8  ▸ &a✔ &f{KIND}"
+      kind-off: "&8  ▸ &c✘ &7{KIND}"
+      mode-alert: "только алерты"
+      mode-punish: "алерты и наказания"

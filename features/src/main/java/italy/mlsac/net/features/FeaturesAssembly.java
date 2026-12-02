@@ -7,6 +7,9 @@ import italy.mlsac.net.alerting.MonitorSubcommand;
 import italy.mlsac.net.alerting.ProbTracking;
 import italy.mlsac.net.banimation.AnimationSubcommand;
 import italy.mlsac.net.command.Subcommand;
+import italy.mlsac.net.crystaldomain.CrystalBar;
+import italy.mlsac.net.crystaldomain.CrystalMenuView;
+import italy.mlsac.net.crystaldomain.FlareSubcommand;
 import italy.mlsac.net.dossier.DossierDesk;
 import italy.mlsac.net.dossier.DossierTimes;
 import italy.mlsac.net.features.live.ActionBarRelay;
@@ -57,6 +60,7 @@ public final class FeaturesAssembly implements FeaturesModule {
     private final BackgroundReplies replies;
     private final FeatureRhythm rhythm;
     private final List<Subcommand> subcommands;
+    private final CrystalMenuView crystalView;
 
     public FeaturesAssembly(CoreServices core, PipelinePorts pipeline) {
         this(core, pipeline, new BukkitFeatureServer(core));
@@ -67,7 +71,8 @@ public final class FeaturesAssembly implements FeaturesModule {
         Objects.requireNonNull(pipeline, "pipeline");
         this.server = Objects.requireNonNull(server, "server");
         this.wiring = new FeatureWiring(core, pipeline, server);
-        SuspectRows rows = new SuspectRows(wiring.roster, core.players());
+        this.crystalView = new CrystalMenuView(wiring.crystal, core.players());
+        SuspectRows rows = new SuspectRows(wiring.roster, core.players(), crystalView);
         this.dossiers = new DossierDesk(core.backend()::dossier, () -> core.clock().wallMillis(DOSSIER_CLOCK));
         this.dossierTimes = new DossierTimes(() -> core.clock().wallMillis(DOSSIER_CLOCK), ZoneId.systemDefault());
         this.replies = new BackgroundReplies(core.scheduler());
@@ -79,7 +84,8 @@ public final class FeaturesAssembly implements FeaturesModule {
         this.nametags = new NametagStage(() -> wiring.settings.get().nametags(), core.packets().serverVersion(),
                 server.nametagPorts(rows), core.scheduler(), core.log(), core.platform().folia(), core.workload());
         this.tracking = new ProbTracking(new ActionBarRelay(core.players(), core.scheduler(), wiring.roster,
-                wiring.ledger), new ActionBarText(core.messages()), core.messages());
+                wiring.ledger), new ActionBarText(core.messages()), core.messages(),
+                new CrystalBar(wiring.crystal));
         this.rhythm = new FeatureRhythm(core, wiring, menus, nametags, tracking);
         this.subcommands = subcommands(core, pipeline);
     }
@@ -89,9 +95,10 @@ public final class FeaturesAssembly implements FeaturesModule {
         return List.of(
                 new AlertsSubcommand(wiring.alertSubscribers, core.messages()),
                 new MonitorSubcommand(wiring.monitorSubscribers, tracking, wiring.lookup, core.messages()),
+                new FlareSubcommand(wiring.crystalMonitorSubscribers, core.messages()),
                 new SuspectsSubcommand(() -> wiring.settings.get().menusOn(), menus, core.messages()),
                 new ProfileSubcommand(wiring.lookup, wiring.facts, core.messages(), menus::openProfile,
-                        () -> core.config().get().dossier(), dossiers, dossierTimes, replies),
+                        () -> core.config().get().dossier(), dossiers, dossierTimes, replies, crystalView),
                 new ReloadSubcommand(reloads, core.messages(), wiring.log),
                 new PunishSubcommand(wiring.lookup, wiring.facts, wiring.maximum, core.messages(), wiring.log),
                 new ReinstallSubcommand(reloads, core.messages(), () -> core.clock().wallMillis(REINSTALL_CLOCK)),

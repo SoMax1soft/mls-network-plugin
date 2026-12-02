@@ -6,10 +6,12 @@ import italy.mlsac.net.dossier.DossierDesk;
 import italy.mlsac.net.dossier.DossierTimes;
 import italy.mlsac.net.logbook.Logbook;
 import italy.mlsac.net.text.MessageBook;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class MenuDesk {
+
     private static final String OFFLINE_KEY = "suspects-player-offline";
     private static final String KICKS_OFF_KEY = "menu-kicks-disabled";
     private static final String INVALID_NAME_KEY = "menu-invalid-player";
@@ -45,9 +47,10 @@ public final class MenuDesk {
     }
 
     public void openChecks(UUID viewer, UUID suspect) {
+        Optional<CrystalSheetTexts> crystal = canvas.crystal().module().map(module -> blueprints.crystalTexts());
         canvas.suspect(suspect)
                 .map(row -> new ChecksMenu(blueprints.checks(layouts.get().checks()), painter, row,
-                        blueprints.emptyChecksName()))
+                        blueprints.emptyChecksName(), crystal))
                 .ifPresent(menu -> {
                     sessions.show(viewer, menu);
                     canvas.open(viewer, menu.render());
@@ -95,8 +98,10 @@ public final class MenuDesk {
         if (!sessions.finishLoading(viewer, ticket)) {
             return;
         }
+        Optional<CrystalModule> crystal = canvas.crystal().module();
         SuspectBoard board = new SuspectBoard(blueprint, painter, viewerName, canvas.onlineSuspects(),
-                SuspectPresence.of(canvas::online, messages.text(OFFLINE_KEY)), dossierPages.kicksEnabled());
+                SuspectPresence.of(canvas::online, messages.text(OFFLINE_KEY)), dossierPages.kicksEnabled(),
+                blueprints.crystalTexts(), crystal);
         sessions.show(viewer, board);
         canvas.redraw(viewer, board.render());
     }

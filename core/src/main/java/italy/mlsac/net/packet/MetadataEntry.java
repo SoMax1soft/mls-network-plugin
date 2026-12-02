@@ -30,4 +30,11 @@ public sealed interface MetadataEntry {
 
     record PoseValue(int index, VirtualPose pose) implements MetadataEntry {
     }
+
+    record QuaternionValue(int index, float x, float y, float z, float w) implements MetadataEntry {
+    }
+
+    /** A block state written as its namespaced id, e.g. {@code minecraft:gray_concrete}. */
+    record BlockStateValue(int index, String block) implements MetadataEntry {
+    }
 }

@@ -29,7 +29,7 @@ public final class StaffAlerts implements DetectionAudience, IntegrityAudience {
 
     @Override
     public void answerSeen(SuspectRecord suspect, ScreenedVerdict verdict) {
-        if (!verdict.origin().visibleInGame()) {
+        if (!verdict.origin().visibleInGame() || monitorSubscribers.isEmpty()) {
             return;
         }
         broadcast.quietly(monitorSubscribers,

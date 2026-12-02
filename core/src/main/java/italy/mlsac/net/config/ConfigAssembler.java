@@ -4,6 +4,7 @@ package italy.mlsac.net.config;
 import italy.mlsac.net.config.alert.AlertReader;
 import italy.mlsac.net.config.core.CoreSettings;
 import italy.mlsac.net.config.core.CoreSettingsReader;
+import italy.mlsac.net.config.crystal.CrystalReader;
 import italy.mlsac.net.config.detection.DetectionReader;
 import italy.mlsac.net.config.hologram.HologramReader;
 import italy.mlsac.net.config.menu.MenuReader;
@@ -31,6 +32,7 @@ public final class ConfigAssembler {
     private final MenuReader menus = new MenuReader();
     private final MessageReader messages = new MessageReader();
     private final StaffToolReader staffTools = new StaffToolReader();
+    private final CrystalReader crystal = new CrystalReader();
 
     public AssembledConfig assemble(CoreSettings core, ConfigTree localFile, Optional<PresetSnapshot> preset) {
         List<ConfigIssue> issues = new ArrayList<>();
@@ -69,13 +71,15 @@ public final class ConfigAssembler {
                 messages.read(lower.messages(), layer),
                 staffTools.restore(lower.dataRestore(), layer),
                 staffTools.dossier(lower.dossier(), layer),
-                lower.preset());
+                lower.preset(),
+                crystal.read(lower.crystal(), layer));
     }
 
     private static EffectiveConfig withPreset(EffectiveConfig config, PresetState state) {
         return new EffectiveConfig(config.core(), config.detection(), config.alerts(), config.violation(),
                 config.penalties(), config.alertResponses(), config.suppression(), config.modules(),
-                config.holograms(), config.menus(), config.messages(), config.dataRestore(), config.dossier(), state);
+                config.holograms(), config.menus(), config.messages(), config.dataRestore(), config.dossier(), state,
+                config.crystal());
     }
 
     private static CoreSettings placeholderCore() {

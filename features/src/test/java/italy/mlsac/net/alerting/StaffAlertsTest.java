@@ -188,11 +188,17 @@ class StaffAlertsTest {
 
     @Test
     void subscriptionToggles() {
-        SubscriberSet set = new SubscriberSet();
+        long[] nanos = {0L};
+        SubscriberSet set = new SubscriberSet(() -> nanos[0]);
         UUID id = UUID.randomUUID();
         assertTrue(set.toggle(id));
+        nanos[0] += SubscriberSet.REPEAT_GUARD_NANOS;
         assertFalse(set.toggle(id));
+        nanos[0] += SubscriberSet.REPEAT_GUARD_NANOS;
         assertTrue(set.toggle(id));
+        nanos[0] += SubscriberSet.REPEAT_GUARD_NANOS - 1;
+        assertTrue(set.toggle(id), "a repeat inside the guard keeps the state");
+        assertTrue(set.contains(id));
         FakeStaff mod = roster.add("Mod", true, false);
         StaffEnrollment enrollment = new StaffEnrollment(alerts, monitors, roster);
         enrollment.joinDelayElapsed(mod.id());

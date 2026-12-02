@@ -38,6 +38,15 @@ class BadPacketSettingsTest {
         assertEquals(10_000L, defaults.strikeIntervalMillis());
         assertEquals(30, defaults.tickEndsPerSecond());
         assertEquals(200, defaults.tickEndBurst());
+        assertFalse(defaults.punish());
+    }
+
+    @Test
+    void punishingIsReadOnlyFromAnExplicitTrue() {
+        assertTrue(new CoreSettingsReader().read(TestConfigs.yaml("bad-packets:\n  punish: true\n"))
+                .settings().badPackets().punish());
+        assertFalse(new CoreSettingsReader().read(TestConfigs.yaml("bad-packets:\n  punish: yes-please\n"))
+                .settings().badPackets().punish());
     }
 
     @Test

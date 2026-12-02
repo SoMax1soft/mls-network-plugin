@@ -4,7 +4,8 @@ package italy.mlsac.net.pipeline.geometry;
 public final class RayCast {
     private static final double REACH = 8.0;
     private static final double PARALLEL_LIMIT = 1e-12;
-    private static final int SEARCH_STEPS = 80;
+    private static final int SEARCH_STEPS = 55;
+    private static final double GOLDEN_RATIO = (Math.sqrt(5.0) - 1.0) / 2.0;
     private static final int AXES = 3;
     private static final double MISSED = Double.NEGATIVE_INFINITY;
 
@@ -63,17 +64,37 @@ public final class RayCast {
     }
 
     public static double miss(Box box, Vec3 origin, Vec3 direction) {
+        double fromX = origin.x();
+        double fromY = origin.y();
+        double fromZ = origin.z();
+        double stepX = direction.x();
+        double stepY = direction.y();
+        double stepZ = direction.z();
         double low = 0.0;
         double high = REACH;
+        double near = high - high * GOLDEN_RATIO;
+        double far = high * GOLDEN_RATIO;
+        double nearGap = box.gapTo(fromX + stepX * near, fromY + stepY * near, fromZ + stepZ * near);
+        double farGap = box.gapTo(fromX + stepX * far, fromY + stepY * far, fromZ + stepZ * far);
         for (int step = 0; step < SEARCH_STEPS; step++) {
-            double near = low + (high - low) / 3.0;
-            double far = high - (high - low) / 3.0;
-            if (box.gapTo(origin.alongRay(direction, near)) <= box.gapTo(origin.alongRay(direction, far))) {
+            if (nearGap == 0.0 || farGap == 0.0) {
+                return 0.0;
+            }
+            if (nearGap <= farGap) {
                 high = far;
+                far = near;
+                farGap = nearGap;
+                near = high - (high - low) * GOLDEN_RATIO;
+                nearGap = box.gapTo(fromX + stepX * near, fromY + stepY * near, fromZ + stepZ * near);
             } else {
                 low = near;
+                near = far;
+                nearGap = farGap;
+                far = low + (high - low) * GOLDEN_RATIO;
+                farGap = box.gapTo(fromX + stepX * far, fromY + stepY * far, fromZ + stepZ * far);
             }
         }
-        return box.gapTo(origin.alongRay(direction, (low + high) / 2.0));
+        double middle = (low + high) / 2.0;
+        return box.gapTo(fromX + stepX * middle, fromY + stepY * middle, fromZ + stepZ * middle);
     }
 }

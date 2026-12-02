@@ -1,9 +1,8 @@
 // Copyright (c) 2026 MLSAC. All Rights Reserved.
 package italy.mlsac.net.backend.session;
 
-import italy.mlsac.net.schedule.TaskTiming;
-import italy.mlsac.net.schedule.TaskLane;
 import italy.mlsac.net.backend.Endpoint;
+import italy.mlsac.net.backend.FlareReply;
 import italy.mlsac.net.backend.LatencyResult;
 import italy.mlsac.net.backend.PredictOutcome;
 import italy.mlsac.net.backend.TodayStats;
@@ -11,14 +10,15 @@ import italy.mlsac.net.backend.VerdictListener;
 import italy.mlsac.net.backend.dossier.DossierQuery;
 import italy.mlsac.net.backend.dossier.DossierReply;
 import italy.mlsac.net.backend.request.AlertReport;
-import italy.mlsac.net.backend.request.WindowSubmission;
 import italy.mlsac.net.backend.request.PunishReport;
 import italy.mlsac.net.backend.request.SuppressionReport;
+import italy.mlsac.net.backend.request.WindowSubmission;
+import italy.mlsac.net.schedule.TaskLane;
+import italy.mlsac.net.schedule.TaskTiming;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 public final class BackendSession {
-
     private static final long[] STARTUP_WAIT_TICKS = {20, 40, 80};
     private static final int STARTUP_ATTEMPTS = 3;
 
@@ -32,6 +32,7 @@ public final class BackendSession {
     private final EventChannel events;
     private final OperatorQueries queries;
     private final DossierQueries dossiers;
+    private final FlareChannel flare;
 
     public BackendSession(BackendContext context) {
         this.context = context;
@@ -44,6 +45,7 @@ public final class BackendSession {
         this.events = new EventChannel(context, state, degraded);
         this.queries = new OperatorQueries(context, state);
         this.dossiers = new DossierQueries(context, state);
+        this.flare = new FlareChannel(context, state);
         HeartbeatExchange heartbeat = new HeartbeatExchange(context, state, degraded, failover);
         OnlineExchange online = new OnlineExchange(context, state, degraded);
         PollExchange poll = new PollExchange(context, state, degraded);
@@ -97,6 +99,10 @@ public final class BackendSession {
 
     public CompletableFuture<DossierReply> dossier(DossierQuery query) {
         return dossiers.ask(query);
+    }
+
+    public CompletableFuture<FlareReply> scoreFlare(byte[] body) {
+        return flare.score(body);
     }
 
     public CompletableFuture<Void> disconnect() {

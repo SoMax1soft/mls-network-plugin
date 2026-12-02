@@ -7,7 +7,7 @@ import java.util.UUID;
 public sealed interface AnimationCue permits AnimationCue.SoundAt, AnimationCue.TitleShown, AnimationCue.LightningAt,
         AnimationCue.ParticlesAt, AnimationCue.ItemDropped, AnimationCue.MovedTo, AnimationCue.ActorSpawned,
         AnimationCue.ActorPosed, AnimationCue.ActorMoved, AnimationCue.ActorGestured, AnimationCue.ActorRemoved,
-        AnimationCue.VictimHidden {
+        AnimationCue.VictimHidden, AnimationCue.BlastAt, AnimationCue.BlastAged {
 
     void apply(AnimationEffects effects, UUID player);
 
@@ -90,6 +90,20 @@ public sealed interface AnimationCue permits AnimationCue.SoundAt, AnimationCue.
         @Override
         public void apply(AnimationEffects effects, UUID player) {
             effects.removeActor(player);
+        }
+    }
+
+    record BlastAt(Point at) implements AnimationCue {
+        @Override
+        public void apply(AnimationEffects effects, UUID player) {
+            effects.blast(player, at);
+        }
+    }
+
+    record BlastAged(int age) implements AnimationCue {
+        @Override
+        public void apply(AnimationEffects effects, UUID player) {
+            effects.blastAged(player, age);
         }
     }
 

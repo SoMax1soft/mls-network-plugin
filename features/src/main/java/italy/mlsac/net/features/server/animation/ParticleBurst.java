@@ -22,6 +22,7 @@ public final class ParticleBurst {
 
     static final double AUDIENCE_RADIUS = 64.0;
     static final double SMALLEST_DUST = 0.01;
+    static final String FLASH = "FLASH";
 
     private final BukkitEffectRegistry registry;
     private final PluginLog log;
@@ -37,7 +38,7 @@ public final class ParticleBurst {
         if (particle.isEmpty() || emissions.isEmpty()) {
             return;
         }
-        Object data = look.dust().map(ParticleBurst::dustOptions).orElse(null);
+        Object data = look.dust().<Object>map(ParticleBurst::dustOptions).orElseGet(() -> tint(particle.get()));
         List<Player> watchers = world.getPlayers();
         double reach = AUDIENCE_RADIUS * AUDIENCE_RADIUS;
         for (Emission emission : emissions) {
@@ -61,6 +62,10 @@ public final class ParticleBurst {
                         + " cannot be shown without extra data: " + unsupported.getMessage());
             }
         }
+    }
+
+    static Object tint(Particle particle) {
+        return FLASH.equals(particle.name()) && Color.class.equals(particle.getDataType()) ? Color.WHITE : null;
     }
 
     private static Particle.DustOptions dustOptions(DustColor dust) {
