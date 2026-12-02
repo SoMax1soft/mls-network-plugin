@@ -9,7 +9,7 @@ public record CheckTrail(List<ModelResult> recent, double latest, int highCount,
     public static final CheckTrail NONE = new CheckTrail(List.of(), 0.0, 0, Trend.FALLING);
 
     public CheckTrail {
-        recent = List.copyOf(recent.subList(Math.max(0, recent.size() - LIMIT), recent.size()));
+        recent = List.copyOf(recent.size() > LIMIT ? recent.subList(recent.size() - LIMIT, recent.size()) : recent);
         highCount = Math.max(0, highCount);
         trend = trend == null ? Trend.FALLING : trend;
     }

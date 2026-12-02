@@ -5,6 +5,7 @@ import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.DoubleUnaryOperator;
 
@@ -111,11 +112,17 @@ public final class SuspectRecord {
         return new CheckTrail(List.copyOf(trail), latestScore, highProbabilityCount, trend);
     }
 
-    // Takes the buffer and checks the player brought from another server, keeping what they gained
-    // here since `seen` was taken.
-    public synchronized void carryOver(double storedBuffer, CheckTrail stored, RecordMark seen) {
+    public synchronized Handoff handoff() {
+        return new Handoff(buffer, historyRevision, trail(), latches.firedNames());
+    }
+
+    // Takes the buffer, checks and fired steps the player brought from another server, keeping what
+    // they gained here since `seen` was taken.
+    public synchronized void carryOver(double storedBuffer, CheckTrail stored, Set<String> firedLatches,
+                                       RecordMark seen) {
         double gained = buffer - seen.buffer();
         buffer = gained == 0.0 ? storedBuffer : Math.max(0.0, storedBuffer + gained);
+        latches.carryOver(firedLatches);
         if (stored.empty()) {
             return;
         }

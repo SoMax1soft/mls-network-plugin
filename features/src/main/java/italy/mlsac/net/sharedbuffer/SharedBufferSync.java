@@ -1,6 +1,8 @@
 // Copyright (c) 2026 MLSAC. All Rights Reserved.
 package italy.mlsac.net.sharedbuffer;
 
+import italy.mlsac.net.response.ReductionStage;
+import italy.mlsac.net.scoring.Handoff;
 import italy.mlsac.net.scoring.RecordMark;
 import italy.mlsac.net.scoring.SuspectRecord;
 import italy.mlsac.net.scoring.SuspectRoster;
@@ -80,12 +82,12 @@ public final class SharedBufferSync {
             if (written == null) {
                 continue;
             }
-            roster.retained(player)
-                    .filter(record -> {
-                        Mark mark = mark(record);
-                        return !mark.empty() || !mark.equals(written.mark());
-                    })
-                    .ifPresent(record -> last.put(player, entry(record)));
+            roster.retained(player).ifPresent(record -> {
+                Handing handing = handing(record);
+                if (!handing.mark().empty() || !handing.mark().equals(written.mark())) {
+                    last.put(player, handing.entry());
+                }
+            });
         }
         try {
             store.write(last);
@@ -131,8 +133,9 @@ public final class SharedBufferSync {
             Mark mark = mark(record);
             boolean stale = !mark.empty() && nowMillis - written.at() >= refreshMillis;
             if (!mark.equals(written.mark()) || stale) {
-                changed.put(record.id(), entry(record));
-                marks.put(record.id(), mark);
+                Handing handing = handing(record);
+                changed.put(record.id(), handing.entry());
+                marks.put(record.id(), handing.mark());
             }
         }
         store.write(changed);
@@ -140,7 +143,7 @@ public final class SharedBufferSync {
     }
 
     private void restore(SuspectRecord record, SharedEntry stored, Sighting seen) {
-        record.carryOver(stored.buffer(), stored.checks(), seen.local());
+        record.carryOver(stored.buffer(), stored.checks(), stored.firedLatches(), seen.local());
         ledger.restore(record.id(), current -> stored.offenceLevel() + current - seen.level());
     }
 
@@ -162,8 +165,20 @@ public final class SharedBufferSync {
         return new Mark(local.buffer(), ledger.level(record.id()), local.revision(), local.checked());
     }
 
-    private SharedEntry entry(SuspectRecord record) {
-        return new SharedEntry(record.buffer(), ledger.level(record.id()), record.trail());
+    // One consistent read of the record, so the entry written and the mark kept for it agree.
+    // Damage-reduction stages are left out: the next server applies its own reduction again.
+    private Handing handing(SuspectRecord record) {
+        Handoff handoff = record.handoff();
+        int level = ledger.level(record.id());
+        Set<String> fired = new HashSet<>();
+        handoff.firedLatches().stream()
+                .filter(name -> !name.startsWith(ReductionStage.LATCH_PREFIX))
+                .forEach(fired::add);
+        return new Handing(new SharedEntry(handoff.buffer(), level, handoff.checks(), fired),
+                new Mark(handoff.buffer(), level, handoff.revision(), !handoff.checks().empty()));
+    }
+
+    private record Handing(SharedEntry entry, Mark mark) {
     }
 
     // Cheap stand-in for an entry: the check history only changes together with the revision.
