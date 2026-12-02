@@ -21,6 +21,10 @@ final class RollingWindow {
         values.addLast(value);
     }
 
+    void clear() {
+        values.clear();
+    }
+
     List<Double> oldestFirst() {
         return List.copyOf(values);
     }

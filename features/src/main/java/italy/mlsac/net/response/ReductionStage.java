@@ -3,8 +3,10 @@ package italy.mlsac.net.response;
 
 public record ReductionStage(double buffer, double cutPercent, int lastsSeconds, boolean enabled) {
 
+    public static final String LATCH_PREFIX = "dr-";
+
     public String latchName() {
-        return "dr-" + buffer;
+        return LATCH_PREFIX + buffer;
     }
 
     public double clampedPercent() {

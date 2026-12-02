@@ -3,6 +3,8 @@ package italy.mlsac.net.scoring;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 public final class ThresholdLatches {
 
@@ -26,5 +28,19 @@ public final class ThresholdLatches {
 
     public synchronized void clear() {
         fired.clear();
+    }
+
+    public synchronized Set<String> firedNames() {
+        Set<String> names = new TreeSet<>();
+        fired.forEach((name, on) -> {
+            if (on) {
+                names.add(name);
+            }
+        });
+        return names;
+    }
+
+    public synchronized void carryOver(Set<String> names) {
+        names.forEach(name -> fired.put(name, Boolean.TRUE));
     }
 }
