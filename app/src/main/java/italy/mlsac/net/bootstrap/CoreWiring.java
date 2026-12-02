@@ -152,11 +152,11 @@ final class CoreWiring {
                 online::count, replies, environment, clients), log);
         this.missingPreset = new MissingPresetNotices(messages, notices, log);
         this.presets = new PresetPoller(scheduler, new PresetFetcher(new JdkHttpTransport(
-                new FreshClients(Duration.ofSeconds(5), ioPool.executor())), address.primary()), new PresetLayout(),
-                assembler, composer, missingPreset, log, clock);
+                new FreshClients(Duration.ofSeconds(5), ioPool.executor())), address, () -> backend.status().endpoint()),
+                new PresetLayout(), assembler, composer, missingPreset, log, clock);
         this.updates = new ReleaseWatcher(scheduler, new JdkHttpTransport(new FreshClients(Duration.ofSeconds(8),
-                ioPool.executor())), log, address.primary(), version, platform.updateChannel(),
-                () -> config.get().modules().updates());
+                ioPool.executor())), log, address, () -> backend.status().endpoint(), version,
+                platform.updateChannel(), () -> config.get().modules().updates());
         this.joinNotices = new JoinNotices(notices, missingPreset, updates, colorizer);
         this.playerEvents = new BukkitPlayerEventBridge(plugin, bus, online, standings);
         this.standingRefresher = new StandingRefresher(scheduler, players, standings,

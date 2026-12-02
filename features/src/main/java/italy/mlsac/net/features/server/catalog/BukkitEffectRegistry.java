@@ -10,8 +10,6 @@ import org.bukkit.Particle;
 
 public final class BukkitEffectRegistry implements EffectRegistry {
 
-    static final GameVersion WARDEN_FROM = GameVersion.of(1, 19, 0);
-
     private final NamedConstants<Particle> particles = new NamedConstants<>("org.bukkit.Particle", Particle.class);
     private final SoundBoard sounds;
     private final ServerVersionRules rules;
@@ -42,6 +40,6 @@ public final class BukkitEffectRegistry implements EffectRegistry {
 
     @Override
     public boolean hasActor(ActorKind kind) {
-        return rules.server().atLeast(WARDEN_FROM);
+        return rules.server().atLeast(GameVersion.of(1, kind.sinceMinor(), kind.sincePatch()));
     }
 }

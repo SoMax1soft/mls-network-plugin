@@ -158,3 +158,29 @@ gui:
     throttled: "&cQuá nhiều yêu cầu, thử lại sau một phút"
     invalid: "&cTên người chơi không hợp lệ"
     busy: "&7Vẫn đang tải, đợi một chút"
+
+  crystal:
+    material: END_CRYSTAL
+    name: "&dPha lê &8(&fFlare&8)"
+    lore:
+      - "&8▪ &7Flare &8» {FLARE_PERCENT}"
+      - "&8▪ &7Bộ đệm &8» &f{CRYSTAL_BUFFER}%"
+      - "&8▪ &7VL &8» &f{CRYSTAL_VL}"
+      - "&8▪ &7Loại gần nhất &8» &f{CRYSTAL_KIND}"
+      - "&8▪ &7Lần kiểm tra gần nhất:"
+    line: "&8  ▸ &f{KIND} &8» {PERCENT}"
+    none: "&7Chưa có lần kiểm tra Flare nào"
+    head:
+      - "&8▪ &dFlare &8» {FLARE_PERCENT} &8| &7bộ đệm &f{CRYSTAL_BUFFER}% &8| &7VL &f{CRYSTAL_VL}"
+      - "&8▪ &7Loại gần nhất &8» &f{CRYSTAL_KIND}"
+    module:
+      name: "&dPha lê &8(&fFlare&8) &8| &7chế độ thử nghiệm"
+      lore:
+        - "&8▪ &7Mô-đun &8» &ađang bật"
+        - "&8▪ &7Chế độ &8» &f{MODE}"
+        - "&8▪ &7Đang theo dõi &8» &f{TRACKED}"
+        - "&8▪ &7Các loại:"
+      kind-on: "&8  ▸ &a✔ &f{KIND}"
+      kind-off: "&8  ▸ &c✘ &7{KIND}"
+      mode-alert: "chỉ cảnh báo"
+      mode-punish: "cảnh báo và hình phạt"

@@ -97,6 +97,33 @@ public final class BlueprintSource {
                 text("gui.profile.empty.name", "&7No detections stored"));
     }
 
+    public CrystalSheetTexts crystalTexts() {
+        return new CrystalSheetTexts(
+                text("gui.crystal.material", "END_CRYSTAL"),
+                text("gui.crystal.name", "&dCrystals &8(&fFlare&8)"),
+                linesOr("gui.crystal.lore", List.of(
+                        "&8▪ &7Flare &8» {FLARE_PERCENT}",
+                        "&8▪ &7Buffer &8» &f{CRYSTAL_BUFFER}%",
+                        "&8▪ &7VL &8» &f{CRYSTAL_VL}",
+                        "&8▪ &7Last kind &8» &f{CRYSTAL_KIND}",
+                        "&8▪ &7Latest checks:")),
+                text("gui.crystal.line", "&8  ▸ &f{KIND} &8» {PERCENT}"),
+                text("gui.crystal.none", "&7No Flare checks yet"),
+                linesOr("gui.crystal.head", List.of(
+                        "&8▪ &dFlare &8» {FLARE_PERCENT} &8| &7buffer &f{CRYSTAL_BUFFER}% &8| &7VL &f{CRYSTAL_VL}",
+                        "&8▪ &7Last kind &8» &f{CRYSTAL_KIND}")),
+                text("gui.crystal.module.name", "&dCrystals &8(&fFlare&8) &8| &7test mode"),
+                linesOr("gui.crystal.module.lore", List.of(
+                        "&8▪ &7Module &8» &aon",
+                        "&8▪ &7Mode &8» &f{MODE}",
+                        "&8▪ &7Watched now &8» &f{TRACKED}",
+                        "&8▪ &7Kinds:")),
+                text("gui.crystal.module.kind-on", "&8  ▸ &a✔ &f{KIND}"),
+                text("gui.crystal.module.kind-off", "&8  ▸ &c✘ &7{KIND}"),
+                text("gui.crystal.module.mode-alert", "alerts only"),
+                text("gui.crystal.module.mode-punish", "alerts and punishments"));
+    }
+
     public String loadingName() {
         return text("gui.loading", "&ePlease wait");
     }
@@ -148,6 +175,10 @@ public final class BlueprintSource {
 
     private List<String> lines(String path) {
         return menuFiles.lines(serverLanguage.get(), path).orElse(List.of());
+    }
+
+    private List<String> linesOr(String path, List<String> fallback) {
+        return menuFiles.lines(serverLanguage.get(), path).orElse(fallback);
     }
 
     private List<String> linesOrSingle(String path, String fallback) {

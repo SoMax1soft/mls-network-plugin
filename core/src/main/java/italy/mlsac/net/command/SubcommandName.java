@@ -13,6 +13,7 @@ public enum SubcommandName {
     STOP(false, "collect", "collect"),
     ALERTS(true, "alerts", "alerts"),
     MONITOR(true, "monitor", "alerts"),
+    FLARE(true, "monitor", "alerts"),
     SUSPECTS(true, "suspects", "alerts"),
     PROFILE(false, "profile", "prob"),
     RELOAD(false, "reload", "reload"),

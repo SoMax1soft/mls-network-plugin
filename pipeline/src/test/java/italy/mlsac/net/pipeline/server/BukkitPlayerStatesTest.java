@@ -135,7 +135,7 @@ class BukkitPlayerStatesTest {
         PlayerSample sample = states(new FixedRoster().with(player), FixedOwnership.everything(), refusingPosture(),
                 target -> 3.0).sample(FIRST, false);
         assertEquals(4.5, sample.x());
-        assertEquals(0.7f, sample.swingCharge());
+        assertEquals(0.0f, sample.swingCharge());
         assertEquals(0.0, sample.fallBlocks());
         assertTrue(sample.posture().sprinting());
         assertFalse(sample.posture().submerged());

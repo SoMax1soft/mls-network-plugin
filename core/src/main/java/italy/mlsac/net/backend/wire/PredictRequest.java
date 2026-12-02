@@ -7,12 +7,6 @@ import java.util.List;
 public record PredictRequest(int wireVersion, byte[] body, List<HttpHeader> extraHeaders) {
 
     public PredictRequest {
-        body = body.clone();
         extraHeaders = List.copyOf(extraHeaders);
-    }
-
-    @Override
-    public byte[] body() {
-        return body.clone();
     }
 }

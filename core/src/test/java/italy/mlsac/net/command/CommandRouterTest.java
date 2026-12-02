@@ -83,7 +83,7 @@ class CommandRouterTest {
     @Test
     void tabCompletionOffersOnlyPermittedNamesInOrder() {
         FakeActor player = FakeActor.player("Mod").grant("mlsac.alerts");
-        assertEquals(List.of("alerts", "monitor", "suspects", "menu"), router.complete(player, List.of("")));
+        assertEquals(List.of("alerts", "monitor", "flare", "suspects", "menu"), router.complete(player, List.of("")));
         assertEquals(List.of("monitor"), router.complete(player, List.of("MO")));
         assertEquals(List.of("x"), router.complete(player, List.of("monitor", "")));
         assertEquals(List.of(), router.complete(player, List.of("reload", "")));
@@ -95,7 +95,7 @@ class CommandRouterTest {
         router.dispatch(player, List.of());
         List<String> lines = player.received();
         assertTrue(lines.get(0).contains("Commands"));
-        assertEquals(4, lines.size());
+        assertEquals(5, lines.size());
         FakeActor nobody = FakeActor.player("Nobody");
         router.dispatch(nobody, List.of());
         assertEquals(1, nobody.received().size());

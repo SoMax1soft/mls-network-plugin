@@ -71,8 +71,9 @@ final class CommandHarness implements PlayerLookup, ProfileFacts, ReloadDesk, Ac
     final Map<UUID, SuspectRecord> records = new HashMap<>();
     final ViolationLedger ledger = new ViolationLedger();
     final KickHistory history = new KickHistory();
-    final SubscriberSet alerts = new SubscriberSet();
-    final SubscriberSet monitors = new SubscriberSet();
+    private final long[] toggleNanos = {0L};
+    final SubscriberSet alerts = new SubscriberSet(() -> toggleNanos[0] += SubscriberSet.REPEAT_GUARD_NANOS);
+    final SubscriberSet monitors = new SubscriberSet(() -> toggleNanos[0] += SubscriberSet.REPEAT_GUARD_NANOS);
     final List<String> console = new ArrayList<>();
     final List<String> actionBars = new ArrayList<>();
     final List<BooleanSupplier> repeating = new ArrayList<>();

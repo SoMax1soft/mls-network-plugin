@@ -2,6 +2,7 @@
 package italy.mlsac.net.banimation;
 
 import italy.mlsac.net.commands.Completions;
+import italy.mlsac.net.commands.PlayerLookup;
 import italy.mlsac.net.command.CommandActor;
 import italy.mlsac.net.command.Subcommand;
 import italy.mlsac.net.command.SubcommandName;
@@ -24,7 +25,15 @@ public final class AnimationSubcommand implements Subcommand {
 
     public AnimationSubcommand(AnimationLibrary library, Supplier<List<AnimationFile>> files, MessageBook messages,
                                Logbook log) {
+        this(library, files, messages, log, null, null);
+    }
+
+    public AnimationSubcommand(AnimationLibrary library, Supplier<List<AnimationFile>> files, MessageBook messages,
+                               Logbook log, AnimationDirector director, PlayerLookup players) {
         this.messages = messages;
+        if (director != null && players != null) {
+            verbs.put("test", new AnimationTrial(library, director, players, messages));
+        }
         verbs.put("list", new AnimationCatalogue(library, messages));
         verbs.put("reload", new AnimationRefresh(library, files, messages, log));
     }
@@ -39,6 +48,9 @@ public final class AnimationSubcommand implements Subcommand {
         if (args.isEmpty()) {
             invoker.send(messages.prefixed("animation-help-title"));
             HELP_KEYS.forEach(key -> invoker.send(messages.text(key)));
+            if (verbs.containsKey("test")) {
+                invoker.send(messages.prefixedLiteral("&7/mlsac animation test <animation> [player] [kick] &8» &fplay it, no ban (kick: kicked at the hit)"));
+            }
             return;
         }
         verb(args.get(0)).ifPresentOrElse(verb -> verb.run(invoker, args.subList(1, args.size())),

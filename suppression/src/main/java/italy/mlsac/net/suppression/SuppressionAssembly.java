@@ -50,12 +50,14 @@ public final class SuppressionAssembly implements SuppressionModule {
                 new StandingExemption(core.standings()), new FeatureCommandDispatch(features.penalties()),
                 new StaffNoticeRelay(features.staff(), core.notices(), core.messages(), core.log()),
                 new MessageTexts(core.config(), core.messages()), server.bodies(), server.watcher(),
-                server.terrain(), exemptions::exempt, new BackendSuppressionLedger(core.backend()));
+                server.terrain(), exemptions::exempt, new BackendSuppressionLedger(core.backend()),
+                new FeatureCommandDispatch(features.crystalPenalties()));
         this.kit = new SuppressionKit<>(ports, SuppressionPlan.idle(), core.packets().sender()::discard);
         FeatureOwnedLegacy legacy = new FeatureOwnedLegacy();
         ResponseSwitch responses = new ResponseSwitch(kit.engine(), legacy, legacy);
         this.events = new EngineEventFeed(core.bus(), core.scheduler(), core.config(), kit.engine(), responses,
-                new PlanTranslation(), new DetectionBuffers(features.detections()));
+                new PlanTranslation(), new DetectionBuffers(features.detections()), kit.crystal(),
+                new DetectionBuffers(features.crystalDetections()));
     }
 
     @Override

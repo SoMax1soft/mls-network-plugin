@@ -8,8 +8,8 @@ import italy.mlsac.net.pipeline.legacy.LegacyCollector;
 import italy.mlsac.net.pipeline.player.PlayerSample;
 import italy.mlsac.net.pipeline.player.ServerSamples;
 import italy.mlsac.net.pipeline.rows.RowProducer;
-import italy.mlsac.net.pipeline.ultra.LiveStreams;
 import italy.mlsac.net.pipeline.turn.PlayerTurn;
+import italy.mlsac.net.pipeline.ultra.LiveStreams;
 import java.util.UUID;
 
 final class TickCycle {
@@ -21,6 +21,7 @@ final class TickCycle {
     private final LegacyCollector legacy;
     private final CompensationBook compensation;
     private final PlayerTurns turns;
+    private final TurnPass pass = new TurnPass();
 
     TickCycle(PlayerStates states, DetectionSwitches switches, ServerSamples samples, InputTaps taps,
             LiveStreams live, LegacyCollector legacy, CompensationBook compensation, PlayerTurns turns) {
@@ -38,23 +39,13 @@ final class TickCycle {
         boolean ultra = switches.ultraEnabled();
         samples.beginCaptureBatch();
         try {
-            for (UUID player : states.connectedPlayers()) {
-                PlayerTurn turn = turns.of(player);
-                synchronized (turn) {
-                    tickOf(player, turn, ultra);
-                }
-            }
+            pass.run(states.connectedPlayers(), turns, (player, turn) -> tickOf(player, turn, ultra));
         } finally {
             samples.endCaptureBatch();
         }
         compensation.openProbeBurst();
         try {
-            for (UUID viewer : compensation.viewerIds()) {
-                PlayerTurn turn = turns.of(viewer);
-                synchronized (turn) {
-                    compensation.endViewerTick(viewer, turn);
-                }
-            }
+            pass.run(compensation.viewerIds(), turns, compensation::endViewerTick);
         } finally {
             compensation.closeProbeBurst();
         }
@@ -62,9 +53,12 @@ final class TickCycle {
 
     void runFor(UUID player) {
         PlayerTurn turn = turns.of(player);
-        synchronized (turn) {
+        turn.lock();
+        try {
             tickOf(player, turn, switches.ultraEnabled());
             compensation.endViewerTick(player, turn);
+        } finally {
+            turn.unlock();
         }
     }
 

@@ -1,0 +1,142 @@
+# MLSAC Animation Engine v2.0 - Shaxed (Minecraft 1.20.2+)
+# Тема: игрок ничего не замечает и играет дальше. Высоко в небе за его спиной появляется дрон,
+#       беззвучно подлетает к нему, заходит в пике и врезается. Наказание в момент удара.
+# Длительность: 6.7 секунды (134 тика), наказание на 80 тике (4.0 с), в момент взрыва.
+# Полёт 79 тиков (до 2.1.7 было 111, теперь в 1.4 раза быстрее).
+# Взрыв тоже из block display: вспышка, огненный шар, столб дыма и обломки, догорает 52 тика после удара.
+# Игрока не замораживает, вещи не снимает, тайтлов нет. Если игрок выйдет во время полёта, наказание сразу.
+# Дрон ненастоящий: 3D-модель из 19 block display (крыло, кили, нос, мотор, крутящийся винт) только в пакетах
+# для игроков рядом, без ИИ, урона и хитбокса на сервере.
+# Дрон наводится на текущую позицию игрока каждый тик, поэтому догоняет его, куда бы он ни бежал.
+# Если над игроком нет открытого неба (пещера, трапка, здание, под землёй, под водой, Незер) или он стоит в яме
+# со стенами почти со всех сторон, дрон не прилетает: игрока сразу взрывает на месте, наказание в тот же тик.
+# После взрыва анимация догорает 2.7 секунды. Это отключается ключом actor.instantUnderCover: false
+# На сервере ниже 1.20.2 вместо этой анимации играет fallbackAnimation
+
+totalTicks: 134
+punishAtTick: 80
+freezePlayer: false
+levitatePlayer: false
+strikeLightningAtEnd: false
+stripPlayer: false
+fallbackAnimation: "classic_ban"
+
+# Дрон появляется далеко за спиной игрока (distanceBehind блоков) на высоте height над ним
+# instantUnderCover: true - без открытого неба над игроком полёт пропускается, взрыв и наказание сразу
+actor:
+  type: "DRONE"
+  distanceBehind: 75
+  height: 22
+  instantUnderCover: true
+
+# Действия дрона:
+#   SPAWN                          - появиться в небе за спиной игрока
+#   STRIKE_VICTIM (height, ticks, diveAngle) - атака как у настоящего барражирующего боеприпаса: горизонтальный
+#                                    полёт на своей высоте прямо на цель, затем прямое пике под углом diveAngle
+#                                    в точку на height над ногами игрока. Курс и скорость пересчитываются каждый тик
+#                                    по тому месту, где игрок сейчас, удар ровно через ticks тиков
+#   FLY_TO_VICTIM (height, ticks)  - лететь за ticks тиков в точку на height блоков над игроком (без пике)
+#   EXPLODE                        - взрыв из блоков там, где сейчас дрон (доигрывает сам, ~2.6 с)
+#   REMOVE                         - убрать дрон
+
+stages:
+  # ==========================================
+  # СТЕЙДЖ 1: горизонтальный подлёт на высоте 22 блока (1 - 43 тики), атака задаётся здесь целиком
+  # ==========================================
+  - name: "Cruise"
+    startTick: 1
+    endTick: 43
+    actor:
+      - action: "SPAWN"
+        atTick: 0
+      - action: "STRIKE_VICTIM"
+        atTick: 0
+        height: 0.9
+        ticks: 79
+        diveAngle: 35
+    particles:
+      - particleType: "SMOKE_NORMAL"
+        shape: "POINT"
+        intervalTicks: 2
+        count: 2
+        offsetX: 0.1
+        offsetY: 0.1
+        offsetZ: 0.1
+        speed: 0.0
+        anchor: "ACTOR"
+
+  # ==========================================
+  # СТЕЙДЖ 2: пике под 35 градусов (с ~44 тика, если игрок стоит) до удара на 80 тике
+  # ==========================================
+  - name: "Dive"
+    startTick: 44
+    endTick: 79
+    particles:
+      - particleType: "SMOKE_LARGE"
+        shape: "POINT"
+        intervalTicks: 1
+        count: 2
+        offsetX: 0.15
+        offsetY: 0.15
+        offsetZ: 0.15
+        speed: 0.0
+        anchor: "ACTOR"
+      - particleType: "FLAME"
+        shape: "POINT"
+        intervalTicks: 1
+        count: 2
+        offsetX: 0.1
+        offsetY: 0.1
+        offsetZ: 0.1
+        speed: 0.01
+        anchor: "ACTOR"
+
+  # ==========================================
+  # СТЕЙДЖ 3: удар и взрыв (80 - 134 тики), наказание на 80 тике
+  # ==========================================
+  - name: "Impact"
+    startTick: 80
+    endTick: 134
+    actor:
+      - action: "EXPLODE"
+        atTick: 0
+      - action: "REMOVE"
+        atTick: 0
+    particles:
+      - particleType: "FLAME"
+        shape: "EXPLOSION"
+        intervalTicks: 200
+        count: 40
+        radiusStart: 2.5
+        radiusEnd: 2.5
+        heightOffsetStart: 1.0
+        heightOffsetEnd: 1.0
+        speed: 0.15
+      - particleType: "LAVA"
+        shape: "POINT"
+        intervalTicks: 200
+        count: 12
+        heightOffsetStart: 1.0
+        heightOffsetEnd: 1.0
+        offsetX: 0.6
+        offsetY: 0.4
+        offsetZ: 0.6
+        speed: 0.0
+      - particleType: "SMOKE_LARGE"
+        shape: "SPHERE"
+        intervalTicks: 4
+        count: 6
+        radiusStart: 1.0
+        radiusEnd: 3.0
+        heightOffsetStart: 1.0
+        heightOffsetEnd: 6.0
+        speed: 0.02
+    sounds:
+      - soundType: "ENTITY_GENERIC_EXPLODE"
+        playAtTick: 0
+        volume: 5.0
+        pitch: 0.6
+      - soundType: "ENTITY_DRAGON_FIREBALL_EXPLODE"
+        playAtTick: 0
+        volume: 3.0
+        pitch: 0.8

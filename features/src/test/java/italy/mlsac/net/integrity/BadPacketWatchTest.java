@@ -59,11 +59,30 @@ class BadPacketWatchTest {
     private final List<Runnable> background = new ArrayList<>();
     private final FixedModels models = FixedModels.ultraOn();
     private final MessageBook messages = messagesIn("en");
-    private BadPacketSettings settings = BadPacketSettings.pluginDefaults();
+    private BadPacketSettings settings = punishing();
     private boolean detectionEnabled = true;
     private long now = 1_000_000L;
     private final FakeStaff mod = staff.add("Mod", true, false);
     private final BadPacketWatch watch = watch();
+
+    @Test
+    void byDefaultStrikesNeverMoveTheBufferOrReachTheLadder() {
+        settings = BadPacketSettings.pluginDefaults();
+        admit();
+        for (int second = 0; second < 60; second++) {
+            observe(BadPacketKind.TICK_END_SPAM);
+            observe(BadPacketKind.TICK_END_SPAM);
+            now += 1_000;
+            runBackground();
+            ticks.tick();
+        }
+        assertEquals(6, consoleStrikes().size());
+        assertEquals(0.0, record().buffer());
+        assertTrue(ladderSteps.isEmpty());
+        assertTrue(backendAlerts.isEmpty());
+        assertTrue(log.infos.stream().noneMatch(line -> line.contains("Got VL")), log.infos.toString());
+        assertTrue(mod.received().isEmpty());
+    }
 
     @Test
     void oneOrTwoForgedConfirmsAreOnlyLogged() {
@@ -161,7 +180,7 @@ class BadPacketWatchTest {
             observe(BadPacketKind.FORGED_TELEPORT_CONFIRM);
         }
         detectionEnabled = true;
-        settings = new BadPacketSettings(false, 3, 60, 10, 30, 200);
+        settings = new BadPacketSettings(false, 3, 60, 10, 30, 200, true);
         for (int packet = 0; packet < 5; packet++) {
             observe(BadPacketKind.FORGED_TELEPORT_CONFIRM);
         }
@@ -172,7 +191,7 @@ class BadPacketWatchTest {
 
     @Test
     void configuredThresholdAndWindowAreHonoured() {
-        settings = new BadPacketSettings(true, 5, 10, 0, 30, 200);
+        settings = new BadPacketSettings(true, 5, 10, 0, 30, 200, true);
         admit();
         for (int packet = 0; packet < 4; packet++) {
             observe(BadPacketKind.FORGED_TELEPORT_CONFIRM);
@@ -229,7 +248,13 @@ class BadPacketWatchTest {
                 new VerdictScreen(() -> models, log), audience, backendAlerts::add, () -> BufferReactions.NONE, ticks,
                 flags, log);
         return new BadPacketWatch(new BadPacketTally(), () -> settings, () -> detectionEnabled, () -> now,
-                background::add, new BadPacketStrike(roster, flow, alerts), roster, log);
+                background::add, new BadPacketStrike(roster, flow, alerts, () -> settings), roster, log);
+    }
+
+    private static BadPacketSettings punishing() {
+        BadPacketSettings defaults = BadPacketSettings.pluginDefaults();
+        return new BadPacketSettings(defaults.enabled(), defaults.alertThreshold(), defaults.windowSeconds(),
+                defaults.strikeIntervalSeconds(), defaults.tickEndsPerSecond(), defaults.tickEndBurst(), true);
     }
 
     private void admit() {

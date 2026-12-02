@@ -18,6 +18,7 @@ final class PenaltyHarness implements PenaltyServer, AnimationStage, StaffNotice
     final List<String> console = new ArrayList<>();
     final List<String> kicks = new ArrayList<>();
     final List<PunishEvent> punishEvents = new ArrayList<>();
+    final List<String> reportedModels = new ArrayList<>();
     final List<String> handedOver = new ArrayList<>();
     final List<String> staffLines = new ArrayList<>();
     final List<String> animations = new ArrayList<>();
@@ -73,6 +74,13 @@ final class PenaltyHarness implements PenaltyServer, AnimationStage, StaffNotice
     @Override
     public void punishReport(PunishEvent event) {
         punishEvents.add(event);
+        reportedModels.add(null);
+    }
+
+    @Override
+    public void punishReport(PunishEvent event, String model) {
+        punishEvents.add(event);
+        reportedModels.add(model);
     }
 
     @Override

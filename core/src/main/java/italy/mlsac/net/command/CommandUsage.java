@@ -30,6 +30,7 @@ public final class CommandUsage {
         DATASTATUS(SubcommandName.DATASTATUS, "usage-datastatus"),
         ALERTS(SubcommandName.ALERTS, "usage-alerts"),
         MONITOR(SubcommandName.MONITOR, "help-monitor"),
+        FLARE(SubcommandName.FLARE, "help-flare"),
         SUSPECTS(SubcommandName.SUSPECTS, "usage-suspects"),
         PUNISH(SubcommandName.PUNISH, "usage-punish"),
         PROFILE(SubcommandName.PROFILE, "usage-profile"),

@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import italy.mlsac.net.scoring.FlagContext;
+import italy.mlsac.net.scoring.IntegrityVerdict;
+import italy.mlsac.net.scoring.VerdictOrigin;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -55,6 +59,17 @@ class PenaltyLadderTest {
         }
         assertEquals(6, harness.console.size());
         assertTrue(harness.punishEvents.isEmpty());
+    }
+
+    @Test
+    void badPacketPunishmentIsReportedUnderItsOwnModel() {
+        PenaltyHarness harness = new PenaltyHarness();
+        harness.rungs.run(new FlagContext(harness.player, "Steve", 1, 1.0, 20.0, VerdictOrigin.PACKET_INTEGRITY),
+                List.of("kick {PLAYER}"));
+        harness.now += 10_000;
+        harness.rungs.run(harness.flag("Steve", 2), List.of("kick {PLAYER}"));
+        assertEquals(2, harness.punishEvents.size());
+        assertEquals(Arrays.asList(IntegrityVerdict.MODEL, null), harness.reportedModels);
     }
 
     @Test

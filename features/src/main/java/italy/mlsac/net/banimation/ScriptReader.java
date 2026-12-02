@@ -61,7 +61,8 @@ public final class ScriptReader {
         if (kind.isEmpty()) {
             log.warn("[Animation] " + fileName + " has an unknown actor type '" + type + "'");
         }
-        return kind.map(found -> new ActorSpec(found, node.decimal("distanceBehind", DEFAULT_DISTANCE_BEHIND)));
+        return kind.map(found -> new ActorSpec(found, node.decimal("distanceBehind", DEFAULT_DISTANCE_BEHIND),
+                node.decimal("height", 0.0), node.flag("instantUnderCover", true)));
     }
 
     private static MovementPath movement(ScriptNode node) {
@@ -96,7 +97,8 @@ public final class ScriptReader {
             return ActorPose.STANDING;
         });
         return Optional.of(new ActorCue(node.integer("atTick", 0), action.get(), pose,
-                node.decimal("distance", 1.0), positive(node.integer("ticks", 1))));
+                node.decimal("distance", 1.0), positive(node.integer("ticks", 1)), node.decimal("height", 0.0),
+                node.decimal("diveAngle", 0.0)));
     }
 
     private ParticleEffect particle(ScriptNode node) {

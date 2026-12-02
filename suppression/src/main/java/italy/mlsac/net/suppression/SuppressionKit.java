@@ -44,6 +44,7 @@ import java.util.List;
 public final class SuppressionKit<P> {
 
     private final SuppressionEngine engine;
+    private final DomainLadder crystal;
     private final EffectReadout readout;
     private final DamageSuppression damage;
     private final DelayLag<P> delay;
@@ -81,6 +82,12 @@ public final class SuppressionKit<P> {
         SuspectExits exits = new SuspectExits(lagRuntimes, readout::lagLevels, combat, standing, cooldown);
         this.engine = new SuppressionEngine(new EngineParts(plan, registry, new ChainBoard(), stages, bufferTriggers,
                 exits, ports.watcher(), ports.notices(), ports.clock()));
+        CurrentPlan crystalPlan = new CurrentPlan(SuppressionPlan.idle());
+        InGameApplier crystalApplier = new InGameApplier(scene, crystalPlan, ports.clock());
+        CommandStage crystalCommands = new CommandStage(ports.crystalCommands(), cooldown, ports.notices());
+        this.crystal = new DomainLadder(crystalPlan, new ChainBoard(),
+                new StageRunner(ports.threads(), crystalApplier, crystalCommands, lines, crystalPlan),
+                new BufferTriggerRunner(ports.threads(), crystalApplier, lines, crystalPlan), ports.clock());
         MissLag miss = new MissLag(readout::lagLevels, lagRuntimes, table, ports.random());
         this.damage = new DamageSuppression(readout, miss, DamageCauses.standard(), new FinalDamageScaler());
         this.delay = new DelayLag<>(readout::lagLevels, standing::lagExempt, lagRuntimes, table, ports.random());
@@ -92,6 +99,10 @@ public final class SuppressionKit<P> {
 
     public SuppressionEngine engine() {
         return engine;
+    }
+
+    public DomainLadder crystal() {
+        return crystal;
     }
 
     public EffectReadout readout() {

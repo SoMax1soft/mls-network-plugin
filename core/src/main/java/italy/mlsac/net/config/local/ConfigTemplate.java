@@ -17,7 +17,7 @@ public final class ConfigTemplate {
     private final String text;
 
     public ConfigTemplate(String text) {
-        this.text = text;
+        this.text = unixLineEnds(text);
     }
 
     public String text() {
@@ -93,6 +93,12 @@ public final class ConfigTemplate {
                 keys.push(key);
             }
         }
+    }
+
+    // A jar built on Windows bundles config.yml with CRLF line ends; KEY_LINE cannot match a line that still
+    // ends in a carriage return, so without this every key is missed and a migration drops the owner's values.
+    private static String unixLineEnds(String text) {
+        return text.replace("\r\n", "\n").replace('\r', '\n');
     }
 
     private static List<String> reversed(Deque<String> keys) {

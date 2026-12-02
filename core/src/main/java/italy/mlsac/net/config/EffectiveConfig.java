@@ -3,6 +3,7 @@ package italy.mlsac.net.config;
 
 import italy.mlsac.net.config.alert.AlertSettings;
 import italy.mlsac.net.config.core.CoreSettings;
+import italy.mlsac.net.config.crystal.CrystalSettings;
 import italy.mlsac.net.config.detection.DetectionSettings;
 import italy.mlsac.net.config.hologram.OverheadTagConfig;
 import italy.mlsac.net.config.menu.MenuLayouts;
@@ -21,7 +22,17 @@ public record EffectiveConfig(CoreSettings core, DetectionSettings detection, Al
                               AlertResponseSettings alertResponses, Optional<SuppressionSettings> suppression,
                               ModuleSwitches modules, OverheadTagConfig holograms, MenuLayouts menus,
                               MessageSettings messages, DataRestoreSettings dataRestore, DossierSettings dossier,
-                              PresetState preset) {
+                              PresetState preset, CrystalSettings crystal) {
+
+    public EffectiveConfig(CoreSettings core, DetectionSettings detection, AlertSettings alerts,
+                           ViolationSettings violation, PenaltySettings penalties,
+                           AlertResponseSettings alertResponses, Optional<SuppressionSettings> suppression,
+                           ModuleSwitches modules, OverheadTagConfig holograms, MenuLayouts menus,
+                           MessageSettings messages, DataRestoreSettings dataRestore, DossierSettings dossier,
+                           PresetState preset) {
+        this(core, detection, alerts, violation, penalties, alertResponses, suppression, modules, holograms, menus,
+                messages, dataRestore, dossier, preset, CrystalSettings.off());
+    }
 
     public static EffectiveConfig pluginDefaults(CoreSettings core) {
         return new EffectiveConfig(core, DetectionSettings.pluginDefaults(), AlertSettings.pluginDefaults(),

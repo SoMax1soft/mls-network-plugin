@@ -7,6 +7,8 @@ import java.util.Objects;
 
 public final class JsonWriter {
 
+    private static final int DEFAULT_CAPACITY = 256;
+
     private final JsonLayout layout;
     private final JsonEscaping escaping;
 
@@ -20,13 +22,21 @@ public final class JsonWriter {
     }
 
     public String write(JsonValue value) {
-        StringBuilder out = new StringBuilder(256);
-        append(out, value, 0);
-        return out.toString();
+        return write(value, DEFAULT_CAPACITY);
     }
 
     public byte[] writeUtf8(JsonValue value) {
-        return write(value).getBytes(StandardCharsets.UTF_8);
+        return writeUtf8(value, DEFAULT_CAPACITY);
+    }
+
+    public byte[] writeUtf8(JsonValue value, int expectedLength) {
+        return write(value, expectedLength).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private String write(JsonValue value, int capacity) {
+        StringBuilder out = new StringBuilder(Math.max(DEFAULT_CAPACITY, capacity));
+        append(out, value, 0);
+        return out.toString();
     }
 
     private void append(StringBuilder out, JsonValue value, int depth) {

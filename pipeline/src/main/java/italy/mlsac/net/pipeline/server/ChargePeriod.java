@@ -10,6 +10,10 @@ public interface ChargePeriod {
 
     Float ticks(Player player);
 
+    default Float ticks(ServerPlayerSlot slot) {
+        return ticks(slot.player());
+    }
+
     static ChargePeriod forRunningServer() {
         return MethodPresence.declares(Player.class, "getCooldownPeriod") ? new PaperChargePeriod() : UNKNOWN;
     }

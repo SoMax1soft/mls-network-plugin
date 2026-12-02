@@ -63,6 +63,13 @@ public record Box(Vec3 low, Vec3 high) {
         return outside.length();
     }
 
+    double gapTo(double x, double y, double z) {
+        double outsideX = outside(x, low.x(), high.x());
+        double outsideY = outside(y, low.y(), high.y());
+        double outsideZ = outside(z, low.z(), high.z());
+        return Math.sqrt(outsideX * outsideX + outsideY * outsideY + outsideZ * outsideZ);
+    }
+
     public Vec3 clamp(Vec3 spot) {
         return pairwise(low, pairwise(high, spot, Math::min), Math::max);
     }

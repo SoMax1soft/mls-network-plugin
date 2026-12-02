@@ -1,6 +1,8 @@
 // Copyright (c) 2026 MLSAC. All Rights Reserved.
 package italy.mlsac.net.features.live;
 
+import italy.mlsac.net.menu.CrystalReadout;
+import italy.mlsac.net.menu.CrystalState;
 import italy.mlsac.net.menu.SuspectRow;
 import italy.mlsac.net.nametag.NametagPorts;
 import italy.mlsac.net.player.PlayerDirectory;
@@ -15,10 +17,20 @@ public final class SuspectRows {
 
     private final SuspectRoster roster;
     private final PlayerDirectory players;
+    private final CrystalReadout crystal;
 
     public SuspectRows(SuspectRoster roster, PlayerDirectory players) {
+        this(roster, players, CrystalReadout.OFF);
+    }
+
+    public SuspectRows(SuspectRoster roster, PlayerDirectory players, CrystalReadout crystal) {
         this.roster = roster;
         this.players = players;
+        this.crystal = crystal;
+    }
+
+    public CrystalReadout crystal() {
+        return crystal;
     }
 
     public List<SuspectRow> onlineSuspects() {
@@ -26,8 +38,13 @@ public final class SuspectRows {
     }
 
     public Optional<SuspectRow> suspect(UUID player) {
-        return roster.active(player).filter(SuspectRecord::hasChecks).map(SuspectRecord::snapshot)
-                .map(SuspectRows::row);
+        Optional<CrystalState> crystalState = crystal.state(player);
+        Optional<SuspectRow> aim = roster.active(player).filter(SuspectRecord::hasChecks).map(SuspectRecord::snapshot)
+                .map(snapshot -> row(snapshot, crystalState));
+        if (aim.isPresent() || crystalState.isEmpty()) {
+            return aim;
+        }
+        return players.byId(player).map(view -> new SuspectRow(player, view.name(), 0.0, List.of(), crystalState));
     }
 
     public long historyRevision(UUID player) {
@@ -40,7 +57,7 @@ public final class SuspectRows {
                 .map(history -> new NametagPorts.HistoryView(history.revision(), history.results()));
     }
 
-    private static SuspectRow row(SuspectSnapshot snapshot) {
-        return new SuspectRow(snapshot.id(), snapshot.name(), snapshot.average(), snapshot.lastScores());
+    private static SuspectRow row(SuspectSnapshot snapshot, Optional<CrystalState> crystalState) {
+        return new SuspectRow(snapshot.id(), snapshot.name(), snapshot.average(), snapshot.lastScores(), crystalState);
     }
 }

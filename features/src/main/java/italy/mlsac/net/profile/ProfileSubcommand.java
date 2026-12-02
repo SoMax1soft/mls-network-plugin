@@ -16,6 +16,8 @@ import italy.mlsac.net.dossier.DossierDesk;
 import italy.mlsac.net.dossier.DossierReading;
 import italy.mlsac.net.dossier.DossierTimes;
 import italy.mlsac.net.dossier.PlayerDossier;
+import italy.mlsac.net.menu.CrystalFaces;
+import italy.mlsac.net.menu.CrystalReadout;
 import italy.mlsac.net.menu.DossierTrouble;
 import italy.mlsac.net.menu.ProfileValues;
 import italy.mlsac.net.text.MessageBook;
@@ -30,6 +32,8 @@ import java.util.regex.Pattern;
 public final class ProfileSubcommand implements Subcommand {
 
     static final UUID CONSOLE_VIEWER = new UUID(0L, 0L);
+    static final String CRYSTAL_KEY = "profile-info-crystal";
+    static final String CRYSTAL_NONE_KEY = "profile-info-crystal-none";
     static final Pattern PLAYER_NAME = Pattern.compile("^[A-Za-z0-9_.*-]{1,32}$");
 
     private final PlayerLookup players;
@@ -40,10 +44,18 @@ public final class ProfileSubcommand implements Subcommand {
     private final DossierDesk dossiers;
     private final DossierTimes times;
     private final CommandLanes lanes;
+    private final CrystalReadout crystal;
 
     public ProfileSubcommand(PlayerLookup players, ProfileFacts facts, MessageBook messages, ProfileMenus menus,
                              Supplier<DossierSettings> settings, DossierDesk dossiers, DossierTimes times,
                              CommandLanes lanes) {
+        this(players, facts, messages, menus, settings, dossiers, times, lanes, CrystalReadout.OFF);
+    }
+
+    public ProfileSubcommand(PlayerLookup players, ProfileFacts facts, MessageBook messages, ProfileMenus menus,
+                             Supplier<DossierSettings> settings, DossierDesk dossiers, DossierTimes times,
+                             CommandLanes lanes, CrystalReadout crystal) {
+        this.crystal = crystal;
         this.players = players;
         this.facts = facts;
         this.messages = messages;
@@ -93,8 +105,16 @@ public final class ProfileSubcommand implements Subcommand {
         String client = facts.clientVersion(target.id()).orElse("Unknown");
         TemplateValues values = TemplateValues.of("{PLAYER}", target.name()).and("{SENS}", sens)
                 .and("{CLIENT}", client).and("{DETECTIONS}", facts.highProbabilityCount(target.id()));
-        List<String> lines = messages.lines("profile-info", values);
-        return lines.isEmpty() ? messages.lines("profile-info-fallback", values) : lines;
+        List<String> lines = new ArrayList<>(messages.lines("profile-info", values));
+        if (lines.isEmpty()) {
+            lines.addAll(messages.lines("profile-info-fallback", values));
+        }
+        if (crystal.module().isPresent()) {
+            lines.addAll(crystal.state(target.id())
+                    .map(state -> messages.lines(CRYSTAL_KEY, CrystalFaces.values(state)))
+                    .orElseGet(() -> List.of(messages.text(CRYSTAL_NONE_KEY))));
+        }
+        return lines;
     }
 
     private List<String> dossierLines(DossierReply reply, String player) {

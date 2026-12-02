@@ -107,6 +107,62 @@ class FakeActorsTest {
         assertTrue(warden.actor().isPresent());
     }
 
+    @Test
+    void droneIsABlockDisplayModelThatMovesAsOneAndSpinsItsPropeller() {
+        int parts = DroneModel.PARTS.size() + 2;
+        actors.spawn(VICTIM, ActorKind.DRONE, new Placement(new Point(0, 100, 0), 0f, 0f), ActorPose.STANDING,
+                List.of(WATCHER));
+        actors.move(VICTIM, new Placement(new Point(0.5, 99, 1), 0f, 30f));
+        actors.move(VICTIM, new Placement(new Point(0.5, 80, 1), 0f, 60f));
+        actors.pose(VICTIM, ActorPose.ROARING);
+        actors.gesture(VICTIM, ActorGesture.ATTACK);
+        actors.remove(VICTIM);
+
+        List<String> written = packets.sent().stream().filter(line -> !line.startsWith("flush")).toList();
+        assertEquals(parts, written.stream().filter(line -> line.startsWith("spawn")
+                && line.contains("type=BLOCK_DISPLAY")).count());
+        assertEquals(DroneModel.PARTS.size() + 2, written.stream().filter(line -> line.startsWith("metadata")
+                && line.contains("BlockStateValue")).count());
+        assertEquals(parts, written.stream().filter(line -> line.startsWith("move")).count());
+        assertEquals(parts, written.stream().filter(line -> line.startsWith("teleport")).count());
+        assertEquals(4, written.stream().filter(line -> line.startsWith("metadata")
+                && line.contains("QuaternionValue[index=13") && !line.contains("BlockStateValue")).count());
+        assertTrue(written.stream().noneMatch(line -> line.startsWith("event")));
+        String destroy = written.get(written.size() - 1);
+        assertTrue(destroy.startsWith("destroy " + WATCHER + " [" + FakeActors.FIRST_ID + ", "));
+        assertEquals(parts, destroy.split(",").length);
+    }
+
+    @Test
+    void shaxedScriptNamesExistOnThePaperApi() {
+        RecordingLog log = new RecordingLog();
+        EffectRegistry paper = new EffectRegistry() {
+            @Override
+            public boolean hasParticle(String name) {
+                return constant(Particle.class, name);
+            }
+
+            @Override
+            public boolean hasSound(String name) {
+                return constant(Sound.class, name);
+            }
+
+            @Override
+            public boolean modernParticleNames() {
+                return constant(Particle.class, "DUST");
+            }
+
+            @Override
+            public boolean hasActor(ActorKind kind) {
+                return true;
+            }
+        };
+        AnimationScript shaxed = new ScriptReader(new ParticleNames(paper, log), paper, StageExtras.IGNORED_AS_BEFORE,
+                log).read("shaxed.yml", BundledResources.yaml("animations/shaxed.yml"));
+        assertEquals(List.of(), log.warnings);
+        assertTrue(shaxed.actor().isPresent());
+    }
+
     private static boolean constant(Class<?> owner, String name) {
         try {
             owner.getField(name);

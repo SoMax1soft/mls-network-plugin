@@ -16,6 +16,7 @@ final class ProfileBoard implements OpenMenu {
 
     static final int SUPPRESSIONS_SLOT = 47;
     static final int PUNISHMENTS_SLOT = 51;
+    static final int CRYSTAL_SLOT = 53;
     static final List<String> FALLBACK_LORE = List.of("&7{PERCENT}", "&7{MODEL}", "&7{TIME} &8({AGO})");
     static final List<String> FALLBACK_PUNISH_LORE = List.of("&7Kicks &f{KICKS} &8| &7Bans &f{BANS}",
             "&7Last &f{LAST_ACTION} &8({LAST_AGO})", "&eClick &7- history");
@@ -29,10 +30,20 @@ final class ProfileBoard implements OpenMenu {
     private final DossierSettings.ProfileSheet sheet;
     private final String player;
     private final List<HistoryEntry> shown;
+    private final Optional<CrystalSheetTexts> crystalTexts;
+    private final Optional<CrystalState> crystal;
     private MenuFrame frame;
 
     ProfileBoard(MenuBlueprint blueprint, FramePainter painter, PlayerDossier dossier, ProfileTexts texts,
                  DossierTimes times, DossierSettings.ProfileSheet sheet, String player) {
+        this(blueprint, painter, dossier, texts, times, sheet, player, Optional.empty(), Optional.empty());
+    }
+
+    ProfileBoard(MenuBlueprint blueprint, FramePainter painter, PlayerDossier dossier, ProfileTexts texts,
+                 DossierTimes times, DossierSettings.ProfileSheet sheet, String player,
+                 Optional<CrystalSheetTexts> crystalTexts, Optional<CrystalState> crystal) {
+        this.crystalTexts = crystalTexts;
+        this.crystal = crystal;
         this.blueprint = blueprint;
         this.painter = painter;
         this.dossier = dossier;
@@ -70,6 +81,9 @@ final class ProfileBoard implements OpenMenu {
         if (sheet.punishments() && free(PUNISHMENTS_SLOT)) {
             EntryText text = texts.punishments().orLore(FALLBACK_PUNISH_LORE);
             items.put(PUNISHMENTS_SLOT, painter.item(texts.punishmentsMaterial(), text.name(), text.lore(), header));
+        }
+        if (crystalTexts.isPresent() && free(CRYSTAL_SLOT)) {
+            items.put(CRYSTAL_SLOT, CrystalFaces.player(painter, crystalTexts.get(), crystal, header));
         }
         painter.fill(items, blueprint);
         frame = new MenuFrame(painter.title(blueprint.title(), header), blueprint.size(), items);

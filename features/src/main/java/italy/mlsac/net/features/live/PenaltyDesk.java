@@ -70,6 +70,12 @@ public final class PenaltyDesk implements PenaltyServer, PenaltyClock, StaffNoti
     }
 
     @Override
+    public void punishReport(PunishEvent event, String model) {
+        backend.sendPunishNotice(new PunishReport(event.player(), event.playerNick(), event.probability(),
+                event.buffer(), event.offenceLevel(), event.action(), event.command(), model));
+    }
+
+    @Override
     public long wallMillisNow() {
         return clock.wallMillis(COOLDOWN_CLOCK);
     }

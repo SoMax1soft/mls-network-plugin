@@ -55,6 +55,9 @@ public final class BukkitSightLines implements WorldSightLines {
             if (segment.tooShort()) {
                 return RayVerdict.CLEAR;
             }
+            if (segment.tooLong()) {
+                return RayVerdict.UNKNOWN;
+            }
             return verdictOf(casters.get().cast(found, segment), segment);
         } catch (RuntimeException failure) {
             log.warn(LogTopic.DATA, "A sight-line check failed: " + failure.getClass().getSimpleName(), failure);

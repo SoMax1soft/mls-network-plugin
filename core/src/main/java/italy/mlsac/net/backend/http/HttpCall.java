@@ -11,6 +11,8 @@ public record HttpCall(HttpMethod method, URI uri, List<HttpHeader> headers, Opt
                        byte[] body, Duration readTimeout, int maxResponseBytes) {
 
     public static final String JSON_UTF8 = "application/json; charset=utf-8";
+    /** Largest reply body kept in memory for a POST. Replies are small JSON; a larger one is cut and then fails to parse. */
+    public static final int DEFAULT_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
     public HttpCall {
         Objects.requireNonNull(method, "method");
@@ -22,7 +24,8 @@ public record HttpCall(HttpMethod method, URI uri, List<HttpHeader> headers, Opt
     }
 
     public static HttpCall postJson(URI uri, List<HttpHeader> headers, byte[] body, Duration readTimeout) {
-        return new HttpCall(HttpMethod.POST, uri, headers, Optional.of(JSON_UTF8), body, readTimeout, Integer.MAX_VALUE);
+        return new HttpCall(HttpMethod.POST, uri, headers, Optional.of(JSON_UTF8), body, readTimeout,
+                DEFAULT_MAX_RESPONSE_BYTES);
     }
 
     public static HttpCall get(URI uri, List<HttpHeader> headers, Duration readTimeout, int maxResponseBytes) {

@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import italy.mlsac.net.backend.BackendAddress;
+import italy.mlsac.net.backend.Endpoint;
+import italy.mlsac.net.backend.http.FailureKind;
 import italy.mlsac.net.backend.http.HttpReply;
 import italy.mlsac.net.config.ConfigAssembler;
 import italy.mlsac.net.config.ConfigReference;
@@ -36,6 +39,7 @@ class PresetPollerTest {
     private final ManualScheduler scheduler = new ManualScheduler();
     private final ManualClock clock = new ManualClock(0);
     private final ScriptedTransport transport = new ScriptedTransport();
+    private Endpoint endpoint = Endpoint.PRIMARY;
     private final CapturingLogSink sink = new CapturingLogSink();
     private final ConsoleLog log = TestLogs.capturing(sink, clock, false);
     private final FakePlayers players = new FakePlayers();
@@ -68,6 +72,69 @@ class PresetPollerTest {
                 fetcher.uri(PresetSelection.auto()).toString());
         assertEquals("https://api.mlsac.net/api/v1/plugin/config?preset=pvp-1",
                 fetcher.uri(PresetSelection.parse("pvp-1").selection()).toString());
+    }
+
+    @Test
+    void presetIsFetchedFromTheEndpointTheSessionIsOn() {
+        endpoint = Endpoint.RESERVE;
+        transport.otherwise(200, FOUND);
+        PresetAnswer answer = failoverFetcher().fetch(PresetSelection.auto(), "key").join();
+        assertInstanceOf(PresetAnswer.Delivered.class, answer);
+        assertEquals(List.of("https://reserve.test/api/v1/plugin/config"), urls());
+    }
+
+    @Test
+    void unreachablePrimaryIsRetriedOnTheReserve() {
+        transport.fail("primary.test/api/v1/plugin/config", FailureKind.CONNECT)
+                .reply("reserve.test/api/v1/plugin/config", 200, FOUND);
+        PresetAnswer answer = failoverFetcher().fetch(PresetSelection.auto(), "key").join();
+        assertInstanceOf(PresetAnswer.Delivered.class, answer);
+        assertEquals(List.of("https://primary.test/api/v1/plugin/config",
+                "https://reserve.test/api/v1/plugin/config"), urls());
+    }
+
+    @Test
+    void timeoutOnTheReserveFallsBackToThePrimary() {
+        endpoint = Endpoint.RESERVE;
+        transport.fail("reserve.test/api/v1/plugin/config?preset=pvp", FailureKind.TIMEOUT)
+                .reply("primary.test/api/v1/plugin/config?preset=pvp", 200, FOUND);
+        PresetAnswer answer = failoverFetcher().fetch(PresetSelection.parse("pvp").selection(), "key").join();
+        assertInstanceOf(PresetAnswer.Delivered.class, answer);
+        assertEquals(2, urls().size());
+    }
+
+    @Test
+    void anHttpAnswerFromThePrimaryIsNeverRetried() {
+        transport.reply("primary.test/api/v1/plugin/config", 500, "{}");
+        PresetAnswer answer = failoverFetcher().fetch(PresetSelection.auto(), "key").join();
+        assertEquals(new PresetAnswer.Failed("HTTP 500", false), answer);
+        assertEquals(1, urls().size());
+    }
+
+    @Test
+    void bothEndpointsDownReportsATransportFailure() {
+        transport.otherwiseFail(FailureKind.CONNECT);
+        PresetAnswer answer = failoverFetcher().fetch(PresetSelection.auto(), "key").join();
+        assertEquals(new PresetAnswer.Failed("transport: CONNECT", false), answer);
+        assertEquals(2, urls().size());
+    }
+
+    @Test
+    void withoutAReserveOnlyThePrimaryIsAsked() {
+        transport.otherwiseFail(FailureKind.CONNECT);
+        PresetFetcher fetcher = new PresetFetcher(transport, BackendAddress.of("https://primary.test", ""),
+                () -> Endpoint.RESERVE);
+        assertInstanceOf(PresetAnswer.Failed.class, fetcher.fetch(PresetSelection.auto(), "key").join());
+        assertEquals(List.of("https://primary.test/api/v1/plugin/config"), urls());
+    }
+
+    private PresetFetcher failoverFetcher() {
+        return new PresetFetcher(transport, BackendAddress.of("https://primary.test", "https://reserve.test"),
+                () -> endpoint);
+    }
+
+    private List<String> urls() {
+        return transport.calls().stream().map(ScriptedTransport.Recorded::url).toList();
     }
 
     @Test

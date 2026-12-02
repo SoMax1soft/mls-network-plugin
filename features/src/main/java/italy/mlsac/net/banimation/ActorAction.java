@@ -14,6 +14,9 @@ public enum ActorAction {
     SHAKE_TENDRILS,
     SONIC_BOOM,
     TURN_VICTIM,
+    FLY_TO_VICTIM,
+    STRIKE_VICTIM,
+    EXPLODE,
     SWALLOW_VICTIM,
     REMOVE;
 

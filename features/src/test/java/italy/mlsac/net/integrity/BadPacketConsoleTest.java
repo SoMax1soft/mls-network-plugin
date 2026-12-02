@@ -52,8 +52,19 @@ class BadPacketConsoleTest {
     private static final Pattern RAW_CODE = Pattern.compile("[&§][0-9a-fk-orxA-FK-ORX#]");
 
     @Test
+    void byDefaultNothingReachesGameConsoleOrLadder() {
+        Stand stand = new Stand(false, BadPacketSettings.pluginDefaults());
+        stand.forgeFor(60);
+        print("default", stand.console);
+        assertTrue(stand.console.lines().isEmpty(), stand.console.lines().toString());
+        assertTrue(stand.ladder.isEmpty());
+        assertTrue(stand.mod.received().isEmpty());
+        assertEquals(0.0, stand.roster.active(stand.forger).orElseThrow().buffer());
+    }
+
+    @Test
     void withDebugOffNothingAboutBadPacketsReachesGameOrConsoleButTheLadderLine() {
-        Stand stand = new Stand(false);
+        Stand stand = new Stand(false, punishing());
         stand.forgeFor(60);
         print("debug off", stand.console);
         assertTrue(stand.console.lines().stream().noneMatch(line -> line.text().contains("Bad packets")
@@ -70,7 +81,7 @@ class BadPacketConsoleTest {
 
     @Test
     void withDebugOnEveryBadPacketLineReachesTheConsoleClean() {
-        Stand stand = new Stand(true);
+        Stand stand = new Stand(true, punishing());
         stand.forgeFor(60);
         print("debug on", stand.console);
         List<String> debugLines = stand.console.texts(LogLevel.DEBUG);
@@ -85,6 +96,12 @@ class BadPacketConsoleTest {
         assertTrue(stand.mod.received().isEmpty(), stand.mod.received().toString());
         assertTrue(stand.mod.sounds().isEmpty());
         assertTrue(stand.console.texts(LogLevel.INFO).stream().noneMatch(line -> line.contains("Bad packets")));
+    }
+
+    private static BadPacketSettings punishing() {
+        BadPacketSettings defaults = BadPacketSettings.pluginDefaults();
+        return new BadPacketSettings(defaults.enabled(), defaults.alertThreshold(), defaults.windowSeconds(),
+                defaults.strikeIntervalSeconds(), defaults.tickEndsPerSecond(), defaults.tickEndBurst(), true);
     }
 
     private static void print(String label, CapturingLogSink console) {
@@ -104,7 +121,7 @@ class BadPacketConsoleTest {
         private final BadPacketWatch watch;
         private long now = 1_000_000L;
 
-        private Stand(boolean debug) {
+        private Stand(boolean debug, BadPacketSettings settings) {
             Logbook log = new PluginLogbook(TestLogs.capturing(console, new ManualClock(0), debug));
             MessageBook messages = TestConfigs.messages(new ConfigReference(EffectiveConfig.pluginDefaults(
                     TestConfigs.core("language: en"))));
@@ -119,8 +136,8 @@ class BadPacketConsoleTest {
             DetectionFlow flow = new DetectionFlow(ScoringRules::pluginDefaults, () -> new ReportingPolicy(true, 0.5),
                     new VerdictScreen(FixedModels::ultraOn, log), alerts, event -> { }, () -> BufferReactions.NONE,
                     ticks, flags, log);
-            watch = new BadPacketWatch(new BadPacketTally(), BadPacketSettings::pluginDefaults, () -> true,
-                    () -> now, background::add, new BadPacketStrike(roster, flow, alerts), roster, log);
+            watch = new BadPacketWatch(new BadPacketTally(), () -> settings, () -> true,
+                    () -> now, background::add, new BadPacketStrike(roster, flow, alerts, () -> settings), roster, log);
             roster.admit(forger, "Forger", SuspectKind.JAVA, 0L);
             ticks.online.add(forger);
         }

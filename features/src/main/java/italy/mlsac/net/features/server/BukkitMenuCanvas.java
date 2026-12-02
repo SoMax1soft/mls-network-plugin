@@ -6,6 +6,7 @@ import italy.mlsac.net.features.live.SuspectRows;
 import italy.mlsac.net.features.server.menu.ItemFaces;
 import italy.mlsac.net.features.server.menu.MenuHolder;
 import italy.mlsac.net.features.server.menu.OpenMenus;
+import italy.mlsac.net.menu.CrystalReadout;
 import italy.mlsac.net.menu.MenuCanvas;
 import italy.mlsac.net.menu.MenuFrame;
 import italy.mlsac.net.menu.SuspectRow;
@@ -93,6 +94,11 @@ public final class BukkitMenuCanvas implements MenuCanvas {
     @Override
     public Optional<SuspectRow> suspect(UUID player) {
         return rows.suspect(player);
+    }
+
+    @Override
+    public CrystalReadout crystal() {
+        return rows.crystal();
     }
 
     @Override

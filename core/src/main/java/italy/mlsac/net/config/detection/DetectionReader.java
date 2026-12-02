@@ -1,6 +1,7 @@
 // Copyright (c) 2026 MLSAC. All Rights Reserved.
 package italy.mlsac.net.config.detection;
 
+import italy.mlsac.net.config.LayerSource;
 import italy.mlsac.net.config.SettingsLayer;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,9 +28,20 @@ public final class DetectionReader {
 
     private RegionSettings readRegions(RegionSettings lower, SettingsLayer layer) {
         RegionSettings result = lower.withEnabled(layer.bool("detection.worldguard.enabled").orElse(lower.enabled()));
-        Optional<List<?>> list = layer.list("detection.worldguard.disabled-regions");
+        if (layer.source() == LayerSource.PRESET) {
+            Optional<List<RegionEntry>> crystal = entries(layer, "crystal.disabled-regions");
+            if (crystal.isPresent()) {
+                result = result.withEntries(result.entries(), crystal.get());
+            }
+        }
+        Optional<List<RegionEntry>> aim = entries(layer, "detection.worldguard.disabled-regions");
+        return aim.isEmpty() ? result : result.withEntries(aim.get());
+    }
+
+    private Optional<List<RegionEntry>> entries(SettingsLayer layer, String key) {
+        Optional<List<?>> list = layer.list(key);
         if (list.isEmpty()) {
-            return result;
+            return Optional.empty();
         }
         List<RegionEntry> entries = new ArrayList<>();
         int index = 0;
@@ -37,7 +49,7 @@ public final class DetectionReader {
             if (entries.size() >= REGION_CAP) {
                 break;
             }
-            String path = "detection.worldguard.disabled-regions[" + index++ + "]";
+            String path = key + "[" + index++ + "]";
             if (raw instanceof String text && isRegionText(text.trim())) {
                 entries.add(RegionEntry.parse(text));
                 layer.accepted();
@@ -45,7 +57,7 @@ public final class DetectionReader {
                 layer.drop(path, "invalid region entry");
             }
         }
-        return result.withEntries(entries);
+        return Optional.of(entries);
     }
 
     private static boolean isRegionText(String text) {

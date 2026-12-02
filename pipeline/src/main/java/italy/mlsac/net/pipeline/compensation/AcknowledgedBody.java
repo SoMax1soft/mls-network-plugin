@@ -19,7 +19,11 @@ public final class AcknowledgedBody {
     private double motionX;
     private double motionY;
     private double motionZ;
-    private Vec3 aimPointBefore;
+    private boolean aimPointKnown;
+    private double aimX;
+    private double aimY;
+    private double aimZ;
+    private final Runnable settling = this::settle;
     private Vec3 pendingJump;
     private int pingMarker = Integer.MIN_VALUE;
 
@@ -66,15 +70,20 @@ public final class AcknowledgedBody {
             ackY = move.y();
             ackZ = move.z();
         }
-        if (aimPointBefore != null) {
-            motionX = motion(motionX, Math.abs(ackX - aimPointBefore.x()));
-            motionY = motion(motionY, Math.abs(ackY - aimPointBefore.y()));
-            motionZ = motion(motionZ, Math.abs(ackZ - aimPointBefore.z()));
+        if (aimPointKnown) {
+            motionX = motion(motionX, Math.abs(ackX - aimX));
+            motionY = motion(motionY, Math.abs(ackY - aimY));
+            motionZ = motion(motionZ, Math.abs(ackZ - aimZ));
         }
-        aimPointBefore = acknowledged();
-        Vec3 jump = new Vec3(Math.abs(ackX - oldX), Math.abs(ackY - oldY), Math.abs(ackZ - oldZ));
-        boolean smallJump = jump.x() < JUMP_LIMIT && jump.y() < JUMP_LIMIT && jump.z() < JUMP_LIMIT;
-        pendingJump = move.relative() || smallJump ? null : jump;
+        aimPointKnown = true;
+        aimX = ackX;
+        aimY = ackY;
+        aimZ = ackZ;
+        double jumpX = Math.abs(ackX - oldX);
+        double jumpY = Math.abs(ackY - oldY);
+        double jumpZ = Math.abs(ackZ - oldZ);
+        boolean smallJump = jumpX < JUMP_LIMIT && jumpY < JUMP_LIMIT && jumpZ < JUMP_LIMIT;
+        pendingJump = move.relative() || smallJump ? null : new Vec3(jumpX, jumpY, jumpZ);
     }
 
     private double shifted(double position, double delta) {
@@ -94,6 +103,10 @@ public final class AcknowledgedBody {
 
     void settle() {
         previous = null;
+    }
+
+    Runnable settling() {
+        return settling;
     }
 
     void clientTick() {
@@ -125,6 +138,10 @@ public final class AcknowledgedBody {
             return tightBox(width, height);
         }
         return union.grownBySize(width, height);
+    }
+
+    public Vec3 acknowledgedPosition() {
+        return acknowledged();
     }
 
     private Vec3 acknowledged() {

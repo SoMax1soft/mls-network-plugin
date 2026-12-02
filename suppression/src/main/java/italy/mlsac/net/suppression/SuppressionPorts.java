@@ -20,21 +20,30 @@ public record SuppressionPorts(MonotonicClock clock, WallClock wallClock, Engine
                                SuspectStatus status, ExemptionProbe exemption, CommandDispatch commands,
                                SuppressionNotices notices, SuppressionTexts texts, SuspectBodies bodies,
                                EffectWatcher watcher, SetbackTerrain terrain, LagExemptSuspects lagExempt,
-                               SuppressionLedger ledger) {
+                               SuppressionLedger ledger, CommandDispatch crystalCommands) {
+
+    public SuppressionPorts(MonotonicClock clock, WallClock wallClock, EngineRandom random, ServerThreads threads,
+                            SuspectStatus status, ExemptionProbe exemption, CommandDispatch commands,
+                            SuppressionNotices notices, SuppressionTexts texts, SuspectBodies bodies,
+                            EffectWatcher watcher, SetbackTerrain terrain, LagExemptSuspects lagExempt,
+                            SuppressionLedger ledger) {
+        this(clock, wallClock, random, threads, status, exemption, commands, notices, texts, bodies, watcher,
+                terrain, lagExempt, ledger, CommandDispatch.NONE);
+    }
 
     public SuppressionPorts(MonotonicClock clock, WallClock wallClock, EngineRandom random, ServerThreads threads,
                             SuspectStatus status, ExemptionProbe exemption, CommandDispatch commands,
                             SuppressionNotices notices, SuppressionTexts texts, SuspectBodies bodies,
                             EffectWatcher watcher, SetbackTerrain terrain, LagExemptSuspects lagExempt) {
-        this(clock, wallClock, random, threads, status, exemption, commands, notices, texts, bodies, watcher, terrain,
-                lagExempt, SuppressionLedger.NONE);
+        this(clock, wallClock, random, threads, status, exemption, commands, notices, texts, bodies, watcher,
+                terrain, lagExempt, SuppressionLedger.NONE);
     }
 
     public SuppressionPorts(MonotonicClock clock, WallClock wallClock, EngineRandom random, ServerThreads threads,
                             SuspectStatus status, ExemptionProbe exemption, CommandDispatch commands,
                             SuppressionNotices notices, SuppressionTexts texts, SuspectBodies bodies,
                             EffectWatcher watcher, SetbackTerrain terrain) {
-        this(clock, wallClock, random, threads, status, exemption, commands, notices, texts, bodies, watcher, terrain,
-                LagExemptSuspects.NONE, SuppressionLedger.NONE);
+        this(clock, wallClock, random, threads, status, exemption, commands, notices, texts, bodies, watcher,
+                terrain, LagExemptSuspects.NONE, SuppressionLedger.NONE);
     }
 }

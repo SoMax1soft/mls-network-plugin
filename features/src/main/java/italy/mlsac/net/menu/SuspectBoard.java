@@ -14,6 +14,7 @@ public final class SuspectBoard implements OpenMenu {
     static final List<String> FALLBACK_LORE = List.of("&7Mean score {AVG_PROB}", "&7Newest {HISTORY_SIZE} scores",
             "{HISTORY}", "&eLeft click &7- go to the player", "&eRight click &7- every check");
     static final String LOADING_MATERIAL = "SUNFLOWER";
+    static final int CRYSTAL_SLOT = 45;
 
     private final MenuBlueprint blueprint;
     private final FramePainter painter;
@@ -21,18 +22,31 @@ public final class SuspectBoard implements OpenMenu {
     private final List<SuspectRow> suspects;
     private final SuspectPresence presence;
     private final boolean kicksShown;
+    private final CrystalSheetTexts crystalTexts;
+    private final Optional<CrystalModule> crystalModule;
     private int page;
     private MenuFrame frame;
 
     public SuspectBoard(MenuBlueprint blueprint, FramePainter painter, String viewerName, List<SuspectRow> onlineOrder,
                         SuspectPresence presence, boolean kicksShown) {
+        this(blueprint, painter, viewerName, onlineOrder, presence, kicksShown, null, Optional.empty());
+    }
+
+    public SuspectBoard(MenuBlueprint blueprint, FramePainter painter, String viewerName, List<SuspectRow> onlineOrder,
+                        SuspectPresence presence, boolean kicksShown, CrystalSheetTexts crystalTexts,
+                        Optional<CrystalModule> crystalModule) {
+        this.crystalTexts = crystalTexts;
+        this.crystalModule = crystalTexts == null ? Optional.empty() : crystalModule;
         this.presence = presence;
         this.kicksShown = kicksShown;
         this.blueprint = blueprint;
         this.painter = painter;
         this.viewerName = viewerName;
-        this.suspects = onlineOrder.stream().filter(row -> !row.lastScores().isEmpty())
-                .sorted(Comparator.comparingDouble(SuspectRow::average).reversed()).toList();
+        boolean crystalOn = this.crystalModule.isPresent();
+        this.suspects = onlineOrder.stream()
+                .filter(row -> crystalOn ? row.watched() : !row.lastScores().isEmpty())
+                .sorted(Comparator.<SuspectRow>comparingDouble(row -> crystalOn ? row.rank() : row.average()).reversed())
+                .toList();
     }
 
     public static MenuFrame loading(MenuBlueprint blueprint, FramePainter painter, String loadingName) {
@@ -60,6 +74,9 @@ public final class SuspectBoard implements OpenMenu {
         }
         for (MenuButton button : blueprint.buttons()) {
             buttonValues(button).ifPresent(values -> painter.button(items, button, values));
+        }
+        if (crystalModule.isPresent() && CrystalFaces.free(blueprint, CRYSTAL_SLOT)) {
+            items.put(CRYSTAL_SLOT, CrystalFaces.module(painter, crystalTexts, crystalModule.get()));
         }
         painter.fill(items, blueprint);
         frame = new MenuFrame(painter.title(blueprint.title(), TemplateValues.none()), blueprint.size(), items);
@@ -132,6 +149,9 @@ public final class SuspectBoard implements OpenMenu {
                 .and("{HISTORY_SIZE}", history.size())
                 .and("{HISTORY}", history.stream().map(ValueShade::twoDecimals).collect(Collectors.joining(" ")));
         List<String> lore = blueprint.headLoreLines().isEmpty() ? FALLBACK_LORE : blueprint.headLoreLines();
+        if (crystalModule.isPresent()) {
+            lore = CrystalFaces.withHeadLines(lore, crystalTexts, row.crystal());
+        }
         return painter.item(ItemFace.PLAYER_HEAD, blueprint.headTitle(), lore, values);
     }
 }

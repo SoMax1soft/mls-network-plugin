@@ -5,8 +5,11 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 
 public final class ServerPlayerSlot {
+
     private final Player player;
     private AttributeInstance interactionRange;
+    private AttributeInstance attackSpeed;
+    private boolean attackSpeedUnfit;
 
     public ServerPlayerSlot(Player player) {
         this.player = player;
@@ -22,5 +25,21 @@ public final class ServerPlayerSlot {
 
     void interactionRange(AttributeInstance instance) {
         interactionRange = instance;
+    }
+
+    AttributeInstance attackSpeed() {
+        return attackSpeed;
+    }
+
+    void attackSpeed(AttributeInstance instance) {
+        attackSpeed = instance;
+    }
+
+    boolean attackSpeedUnfit() {
+        return attackSpeedUnfit;
+    }
+
+    void markAttackSpeedUnfit() {
+        attackSpeedUnfit = true;
     }
 }

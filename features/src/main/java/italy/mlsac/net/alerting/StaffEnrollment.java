@@ -9,11 +9,18 @@ public final class StaffEnrollment {
 
     private final SubscriberSet alertSubscribers;
     private final SubscriberSet monitorSubscribers;
+    private final SubscriberSet crystalMonitorSubscribers;
     private final StaffRoster staff;
 
     public StaffEnrollment(SubscriberSet alertSubscribers, SubscriberSet monitorSubscribers, StaffRoster staff) {
+        this(alertSubscribers, monitorSubscribers, new SubscriberSet(), staff);
+    }
+
+    public StaffEnrollment(SubscriberSet alertSubscribers, SubscriberSet monitorSubscribers,
+                           SubscriberSet crystalMonitorSubscribers, StaffRoster staff) {
         this.alertSubscribers = alertSubscribers;
         this.monitorSubscribers = monitorSubscribers;
+        this.crystalMonitorSubscribers = crystalMonitorSubscribers;
         this.staff = staff;
     }
 
@@ -25,5 +32,6 @@ public final class StaffEnrollment {
     public void left(UUID player) {
         alertSubscribers.remove(player);
         monitorSubscribers.remove(player);
+        crystalMonitorSubscribers.remove(player);
     }
 }

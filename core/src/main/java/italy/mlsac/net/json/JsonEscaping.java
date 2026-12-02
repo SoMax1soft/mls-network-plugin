@@ -2,9 +2,7 @@
 package italy.mlsac.net.json;
 
 public enum JsonEscaping {
-
     STANDARD(false),
-
     HTML_SAFE(true);
 
     private static final char[] HEX = "0123456789abcdef".toCharArray();
@@ -19,10 +17,25 @@ public enum JsonEscaping {
 
     void appendQuoted(StringBuilder out, String value) {
         out.append('"');
-        for (int i = 0; i < value.length(); i++) {
-            appendChar(out, value.charAt(i));
+        int plainFrom = 0;
+        int length = value.length();
+        for (int i = 0; i < length; i++) {
+            char c = value.charAt(i);
+            if (changes(c)) {
+                out.append(value, plainFrom, i);
+                appendChar(out, c);
+                plainFrom = i + 1;
+            }
         }
+        out.append(value, plainFrom, length);
         out.append('"');
+    }
+
+    private boolean changes(char c) {
+        if (c < 0x20 || c == '"' || c == '\\' || c == LINE_SEPARATOR || c == PARAGRAPH_SEPARATOR) {
+            return true;
+        }
+        return escapeMarkup && (c == '<' || c == '>' || c == '&' || c == '=' || c == '\'');
     }
 
     private void appendChar(StringBuilder out, char c) {

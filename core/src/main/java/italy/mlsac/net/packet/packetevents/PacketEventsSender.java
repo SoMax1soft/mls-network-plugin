@@ -143,6 +143,7 @@ final class PacketEventsSender implements PacketSender {
             case TEXT_DISPLAY -> EntityTypes.TEXT_DISPLAY;
             case ARMOR_STAND -> EntityTypes.ARMOR_STAND;
             case WARDEN -> EntityTypes.WARDEN;
+            case BLOCK_DISPLAY -> EntityTypes.BLOCK_DISPLAY;
         };
     }
 
@@ -176,6 +177,18 @@ final class PacketEventsSender implements PacketSender {
     public void moveVirtualFacing(UUID viewer, int entityNumber, double dx, double dy, double dz, float yaw) {
         write(viewer, new WrapperPlayServerEntityRelativeMoveAndRotation(entityNumber, dx, dy, dz, yaw, 0f, true));
         write(viewer, new WrapperPlayServerEntityHeadLook(entityNumber, yaw));
+    }
+
+    @Override
+    public void moveVirtualLooking(UUID viewer, int entityNumber, double dx, double dy, double dz, float yaw,
+                                   float pitch) {
+        write(viewer, new WrapperPlayServerEntityRelativeMoveAndRotation(entityNumber, dx, dy, dz, yaw, pitch, false));
+    }
+
+    @Override
+    public void teleportVirtualLooking(UUID viewer, int entityNumber, double x, double y, double z, float yaw,
+                                       float pitch) {
+        write(viewer, new WrapperPlayServerEntityTeleport(entityNumber, new Vector3d(x, y, z), yaw, pitch, false));
     }
 
     @Override

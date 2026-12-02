@@ -69,9 +69,11 @@ final class FeatureRhythm {
         timers.add(scheduler.submit(TaskLane.BACKGROUND, TaskTiming.repeating(ROSTER_PURGE_TICKS, ROSTER_PURGE_TICKS),
                 wiring.admission::purge));
         restartDecay();
+        wiring.crystal.start();
     }
 
     void stop() {
+        wiring.crystal.stop();
         subscriptions.forEach(Subscription::cancel);
         subscriptions.clear();
         timers.forEach(TaskTicket::cancel);

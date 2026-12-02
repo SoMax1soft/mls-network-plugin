@@ -158,3 +158,29 @@ gui:
     throttled: "&cطلبات كثيرة جداً، حاول بعد دقيقة"
     invalid: "&cاسم لاعب غير صالح"
     busy: "&7ما زال التحميل جارياً، انتظر قليلاً"
+
+  crystal:
+    material: END_CRYSTAL
+    name: "&dالكريستال &8(&fFlare&8)"
+    lore:
+      - "&8▪ &7Flare &8» {FLARE_PERCENT}"
+      - "&8▪ &7المخزن &8» &f{CRYSTAL_BUFFER}%"
+      - "&8▪ &7VL &8» &f{CRYSTAL_VL}"
+      - "&8▪ &7آخر نوع &8» &f{CRYSTAL_KIND}"
+      - "&8▪ &7آخر الفحوصات:"
+    line: "&8  ▸ &f{KIND} &8» {PERCENT}"
+    none: "&7لا توجد فحوصات Flare بعد"
+    head:
+      - "&8▪ &dFlare &8» {FLARE_PERCENT} &8| &7المخزن &f{CRYSTAL_BUFFER}% &8| &7VL &f{CRYSTAL_VL}"
+      - "&8▪ &7آخر نوع &8» &f{CRYSTAL_KIND}"
+    module:
+      name: "&dالكريستال &8(&fFlare&8) &8| &7وضع الاختبار"
+      lore:
+        - "&8▪ &7الوحدة &8» &aمفعّلة"
+        - "&8▪ &7الوضع &8» &f{MODE}"
+        - "&8▪ &7تحت المراقبة الآن &8» &f{TRACKED}"
+        - "&8▪ &7الأنواع:"
+      kind-on: "&8  ▸ &a✔ &f{KIND}"
+      kind-off: "&8  ▸ &c✘ &7{KIND}"
+      mode-alert: "تنبيهات فقط"
+      mode-punish: "تنبيهات وعقوبات"
