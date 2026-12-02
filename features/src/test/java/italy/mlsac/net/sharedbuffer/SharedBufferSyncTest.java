@@ -342,6 +342,61 @@ class SharedBufferSyncTest {
     }
 
     @Test
+    void alertStepsAreNotSentAgainAfterASwitchButDamageReductionIs() throws Exception {
+        SuspectRecord onLobby = lobby.join(player);
+        lobby.sync.round(0);
+        onLobby.count("ultra", 0.99, before -> 10.0);
+        assertTrue(onLobby.latches().crossed("alert-step-50", 10.0, 5.0));
+        assertTrue(onLobby.latches().crossed("troll-LAUNCH-8.0", 10.0, 8.0));
+        assertTrue(onLobby.latches().crossed("dr-6.0", 10.0, 6.0));
+        lobby.leave(player);
+        lobby.sync.round(500);
+
+        SuspectRecord onDuels = duels.join(player);
+        duels.sync.round(500);
+        assertFalse(onDuels.latches().crossed("alert-step-50", 10.0, 5.0));
+        assertFalse(onDuels.latches().crossed("troll-LAUNCH-8.0", 10.0, 8.0));
+        assertTrue(onDuels.latches().crossed("dr-6.0", 10.0, 6.0));
+        assertTrue(onDuels.latches().crossed("alert-step-100", 10.0, 10.0));
+    }
+
+    @Test
+    void aNewerHistoryReplacesTheOneKeptFromAnEarlierVisit() throws Exception {
+        SuspectRecord onLobby = lobby.join(player);
+        lobby.sync.round(0);
+        onLobby.count("ultra", 0.9, before -> 1.0);
+        lobby.leave(player);
+        lobby.sync.round(500);
+
+        SuspectRecord onDuels = duels.join(player);
+        duels.sync.round(500);
+        onDuels.count("pro", 0.8, before -> before + 1.0);
+        duels.leave(player);
+        duels.sync.round(1_000);
+
+        SuspectRecord back = lobby.join(player);
+        assertEquals(List.of(new ModelResult("ultra", 0.9)), back.snapshot().modelHistory());
+        lobby.sync.round(1_000);
+        assertEquals(List.of(new ModelResult("ultra", 0.9), new ModelResult("pro", 0.8)),
+                back.snapshot().modelHistory());
+        assertEquals(2.0, back.buffer());
+        assertEquals(0.8, back.snapshot().latestScore());
+    }
+
+    @Test
+    void entriesWithLatchesSurviveTheirTextFormAndOlderLayoutsStillRead() {
+        CheckTrail checks = new CheckTrail(List.of(new ModelResult("ultra", 0.5)), 0.5, 1, Trend.RISING);
+        SharedEntry entry = new SharedEntry(9.0, 2, checks, java.util.Set.of("alert-step-50", "troll-LAUNCH-8.0"));
+        assertEquals(Optional.of(entry), SharedEntry.decode(entry.encode()));
+        assertEquals(Optional.of(new SharedEntry(9.0, 2, checks)),
+                SharedEntry.decode("2;9.0;2;0.5;1;RISING;ultra:0.5"));
+        assertEquals(Optional.empty(), SharedEntry.decode("3;9.0;2;0.5;1;RISING;"
+                + "m".repeat(SharedEntry.NAME_LIMIT + 1) + ":0.5;"));
+        assertEquals(Optional.empty(), SharedEntry.decode("3;9.0;2;0.5;1;RISING;ultra:0.5;a,,b"));
+        assertFalse(entry.empty());
+    }
+
+    @Test
     void entriesWithChecksSurviveTheirTextForm() {
         CheckTrail checks = new CheckTrail(List.of(new ModelResult("ultra", 0.9731), new ModelResult("my;od:el,x", 0.1),
                 new ModelResult("pro", 1.0E-4)), 1.0E-4, 4, Trend.RISING);
