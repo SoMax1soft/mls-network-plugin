@@ -156,7 +156,7 @@ class SharedBufferSyncTest {
 
     @Test
     void aBufferIsNotPushedBeforeTheStoredOneWasRead() throws Exception {
-        redis.values.put(player, new SharedEntry(5.0, 1));
+        redis.put(player, new SharedEntry(5.0, 1));
         redis.down = true;
         SuspectRecord onDuels = duels.join(player);
         onDuels.count("ultra", 0.99, before -> 0.5);
@@ -227,7 +227,7 @@ class SharedBufferSyncTest {
 
     @Test
     void whatThePlayerGainedBeforeTheStoredEntryWasReadIsKept() throws Exception {
-        redis.values.put(player, new SharedEntry(4.0, 2));
+        redis.put(player, new SharedEntry(4.0, 2));
         Server arena = new Server(redis, SharedBufferSync.ADOPT_GRACE_MILLIS);
         SuspectRecord onArena = arena.join(player);
         arena.sync.round(0);
@@ -242,7 +242,7 @@ class SharedBufferSyncTest {
 
     @Test
     void aPlayerWhoLeavesBeforeTheGraceEndsLeavesTheStoredEntryAlone() throws Exception {
-        redis.values.put(player, new SharedEntry(4.0, 2));
+        redis.put(player, new SharedEntry(4.0, 2));
         Server arena = new Server(redis, SharedBufferSync.ADOPT_GRACE_MILLIS);
         arena.join(player);
         arena.sync.round(0);
@@ -293,7 +293,7 @@ class SharedBufferSyncTest {
     @Test
     void checksMadeHereBeforeTheReadComeAfterTheStoredOnes() throws Exception {
         List<ModelResult> earlier = List.of(new ModelResult("ultra", 0.9), new ModelResult("pro", 0.85));
-        redis.values.put(player, new SharedEntry(4.0, 2, new CheckTrail(earlier, 0.85, 2, Trend.RISING)));
+        redis.put(player, new SharedEntry(4.0, 2, new CheckTrail(earlier, 0.85, 2, Trend.RISING)));
         Server arena = new Server(redis, SharedBufferSync.ADOPT_GRACE_MILLIS);
         SuspectRecord onArena = arena.join(player);
         arena.sync.round(0);
@@ -311,7 +311,7 @@ class SharedBufferSyncTest {
 
     @Test
     void anOldBufferOnlyEntryKeepsTheChecksMadeHere() throws Exception {
-        redis.values.put(player, new SharedEntry(3.0, 1));
+        redis.put(player, new SharedEntry(3.0, 1));
         SuspectRecord onArena = lobby.join(player);
         onArena.count("ultra", 0.7, before -> before);
         lobby.sync.round(0);
@@ -412,6 +412,33 @@ class SharedBufferSyncTest {
     }
 
     @Test
+    void theCrystalBufferTravelsApartFromTheMainOne() throws Exception {
+        Server crystalLobby = new Server(redis, "crystal", 0L);
+        Server crystalDuels = new Server(redis, "crystal", 0L);
+        lobby.join(player).count("ultra", 0.99, before -> 3.0);
+        crystalLobby.join(player).count("flare", 0.9, before -> 8.0);
+        crystalLobby.ledger.raise(player);
+        lobby.sync.round(0);
+        crystalLobby.sync.round(0);
+        lobby.leave(player);
+        crystalLobby.leave(player);
+        lobby.sync.round(500);
+        crystalLobby.sync.round(500);
+
+        SuspectRecord onDuels = duels.join(player);
+        SuspectRecord crystalOnDuels = crystalDuels.join(player);
+        duels.sync.round(1_000);
+        crystalDuels.sync.round(1_000);
+
+        assertEquals(3.0, onDuels.buffer());
+        assertEquals(0, duels.ledger.level(player));
+        assertEquals(8.0, crystalOnDuels.buffer());
+        assertEquals(1, crystalDuels.ledger.level(player));
+        assertEquals(3.0, redis.stored(player).orElseThrow().buffer());
+        assertEquals(8.0, redis.stored("crystal", player).orElseThrow().buffer());
+    }
+
+    @Test
     void entriesSurviveTheirTextForm() {
         SharedEntry entry = new SharedEntry(3.141592653589793, 7);
         assertEquals(Optional.of(entry), SharedEntry.decode(entry.encode()));
@@ -436,7 +463,11 @@ class SharedBufferSyncTest {
         }
 
         private Server(BufferStore store, long graceMillis) {
-            this.sync = new SharedBufferSync(roster, ledger, store, KEEP, graceMillis);
+            this(store, "", graceMillis);
+        }
+
+        private Server(BufferStore store, String scope, long graceMillis) {
+            this.sync = new SharedBufferSync(scope, roster, ledger, store, KEEP, graceMillis);
         }
 
         private SuspectRecord join(UUID id) {
@@ -451,24 +482,24 @@ class SharedBufferSyncTest {
 
     private static final class MemoryStore implements BufferStore {
 
-        private final Map<UUID, SharedEntry> values = new HashMap<>();
+        private final Map<String, Map<UUID, SharedEntry>> values = new HashMap<>();
         private final List<Integer> fetchSizes = new ArrayList<>();
         private boolean down;
         private int writes;
 
         @Override
-        public Map<UUID, Optional<SharedEntry>> fetch(List<UUID> players) throws IOException {
+        public Map<UUID, Optional<SharedEntry>> fetch(String scope, List<UUID> players) throws IOException {
             if (down) {
                 throw new IOException("down");
             }
             fetchSizes.add(players.size());
             Map<UUID, Optional<SharedEntry>> found = new LinkedHashMap<>();
-            players.forEach(id -> found.put(id, Optional.ofNullable(values.get(id))));
+            players.forEach(id -> found.put(id, stored(scope, id)));
             return found;
         }
 
         @Override
-        public void write(Map<UUID, SharedEntry> entries) throws IOException {
+        public void write(String scope, Map<UUID, SharedEntry> entries) throws IOException {
             if (entries.isEmpty()) {
                 return;
             }
@@ -477,7 +508,7 @@ class SharedBufferSyncTest {
             }
             entries.forEach((id, entry) -> {
                 writes++;
-                values.put(id, entry);
+                values.computeIfAbsent(scope, name -> new HashMap<>()).put(id, entry);
             });
         }
 
@@ -485,8 +516,16 @@ class SharedBufferSyncTest {
         public void close() {
         }
 
+        private void put(UUID id, SharedEntry entry) {
+            values.computeIfAbsent("", name -> new HashMap<>()).put(id, entry);
+        }
+
         private Optional<SharedEntry> stored(UUID id) {
-            return Optional.ofNullable(values.get(id));
+            return stored("", id);
+        }
+
+        private Optional<SharedEntry> stored(String scope, UUID id) {
+            return Optional.ofNullable(values.getOrDefault(scope, Map.of()).get(id));
         }
 
         private Optional<SharedEntry> amounts(UUID id) {

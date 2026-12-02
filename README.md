@@ -40,8 +40,8 @@ Full guide: [mlsac.net/wiki](https://mlsac.net/wiki/start/install).
 
 ## Networks (BungeeCord, Velocity)
 
-Each server keeps a player's buffer and violation level in memory, so moving to another server used to start
-them from zero. To carry them across the network, give every server the same `server-identity.family`, point
+Each server keeps a player's buffer, violation level and check history (the AVG on the nametag) in memory, so
+moving to another server used to start them from zero. The FLARE buffer is carried the same way. To carry them across the network, give every server the same `server-identity.family`, point
 them at one Redis and turn on `server-identity.shared-buffer` in `plugins/MLSAC/config.yml`:
 
 ```yaml
@@ -123,8 +123,8 @@ PacketEvents уже внутри — больше ничего ставить н
 
 ## Сети (BungeeCord, Velocity)
 
-Каждый сервер хранит буфер и уровень нарушений игрока у себя в памяти, поэтому при переходе на другой сервер
-они начинались с нуля. Чтобы они переходили вместе с игроком, задай всем серверам один `server-identity.family`,
+Каждый сервер хранит буфер, уровень нарушений и историю проверок игрока (AVG на нике) у себя в памяти, поэтому
+при переходе на другой сервер они начинались с нуля. Буфер FLARE переносится так же. Чтобы они переходили вместе с игроком, задай всем серверам один `server-identity.family`,
 подключи их к одному Redis и включи `server-identity.shared-buffer` в `plugins/MLSAC/config.yml`:
 
 ```yaml

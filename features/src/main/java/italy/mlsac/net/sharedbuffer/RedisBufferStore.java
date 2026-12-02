@@ -24,14 +24,14 @@ public final class RedisBufferStore implements BufferStore {
     }
 
     @Override
-    public Map<UUID, Optional<SharedEntry>> fetch(List<UUID> players) throws IOException {
+    public Map<UUID, Optional<SharedEntry>> fetch(String scope, List<UUID> players) throws IOException {
         Map<UUID, Optional<SharedEntry>> found = new LinkedHashMap<>();
         if (players.isEmpty()) {
             return found;
         }
         List<String> command = new ArrayList<>(players.size() + 1);
         command.add("MGET");
-        players.forEach(player -> command.add(key(player)));
+        players.forEach(player -> command.add(key(scope, player)));
         Object reply = run(List.of(command)).get(0);
         if (reply instanceof RespConnection.RespError error) {
             throw new IOException("Redis refused a read: " + error.message());
@@ -47,13 +47,14 @@ public final class RedisBufferStore implements BufferStore {
     }
 
     @Override
-    public void write(Map<UUID, SharedEntry> entries) throws IOException {
+    public void write(String scope, Map<UUID, SharedEntry> entries) throws IOException {
         if (entries.isEmpty()) {
             return;
         }
         String keep = Long.toString(settings.keepMillis());
         List<List<String>> commands = new ArrayList<>(entries.size());
-        entries.forEach((player, entry) -> commands.add(List.of("SET", key(player), entry.encode(), "PX", keep)));
+        entries.forEach((player, entry) ->
+                commands.add(List.of("SET", key(scope, player), entry.encode(), "PX", keep)));
         for (Object reply : run(commands)) {
             if (reply instanceof RespConnection.RespError error) {
                 throw new IOException("Redis refused a write: " + error.message());
@@ -66,8 +67,8 @@ public final class RedisBufferStore implements BufferStore {
         drop();
     }
 
-    String key(UUID player) {
-        return keyPrefix + player;
+    String key(String scope, UUID player) {
+        return scope.isEmpty() ? keyPrefix + player : keyPrefix + scope + ":" + player;
     }
 
     private List<Object> run(List<List<String>> commands) throws IOException {

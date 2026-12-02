@@ -9,6 +9,7 @@ import italy.mlsac.net.console.PluginLog;
 import italy.mlsac.net.scoring.SuspectRoster;
 import italy.mlsac.net.scoring.ViolationLedger;
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -27,21 +28,22 @@ public final class SharedBuffers {
     private static final String CLOCK = "sharedbuffer.round";
     private static final String THREAD = "MLSAC Shared Buffer";
 
-    private final SuspectRoster roster;
-    private final ViolationLedger ledger;
+    public record Scope(String name, SuspectRoster roster, ViolationLedger ledger) {
+    }
+
+    private final List<Scope> scopes;
     private final PluginLog log;
     private final Clock clock;
     private final BiFunction<SharedBufferSettings, String, BufferStore> stores;
     private volatile Optional<Running> running = Optional.empty();
 
-    public SharedBuffers(SuspectRoster roster, ViolationLedger ledger, PluginLog log, Clock clock) {
-        this(roster, ledger, log, clock, RedisBufferStore::new);
+    public SharedBuffers(List<Scope> scopes, PluginLog log, Clock clock) {
+        this(scopes, log, clock, RedisBufferStore::new);
     }
 
-    SharedBuffers(SuspectRoster roster, ViolationLedger ledger, PluginLog log, Clock clock,
+    SharedBuffers(List<Scope> scopes, PluginLog log, Clock clock,
                   BiFunction<SharedBufferSettings, String, BufferStore> stores) {
-        this.roster = roster;
-        this.ledger = ledger;
+        this.scopes = List.copyOf(scopes);
         this.log = log;
         this.clock = clock;
         this.stores = stores;
@@ -61,7 +63,7 @@ public final class SharedBuffers {
 
     public void left(UUID player) {
         running.ifPresent(current -> {
-            current.sync().left(player);
+            current.syncs().forEach(sync -> sync.left(player));
             wake(current);
         });
     }
@@ -76,13 +78,16 @@ public final class SharedBuffers {
 
     private void begin(Setup setup, Optional<ExecutorService> previous) {
         BufferStore store = stores.apply(setup.settings(), setup.family());
-        SharedBufferSync sync = new SharedBufferSync(roster, ledger, store, setup.settings().keepMillis());
+        List<SharedBufferSync> syncs = scopes.stream()
+                .map(scope -> new SharedBufferSync(scope.name(), scope.roster(), scope.ledger(), store,
+                        setup.settings().keepMillis()))
+                .toList();
         ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, THREAD);
             thread.setDaemon(true);
             return thread;
         });
-        Running current = new Running(setup, store, sync, executor, new Health(), new AtomicBoolean());
+        Running current = new Running(setup, store, syncs, executor, new Health(), new AtomicBoolean());
         previous.ifPresent(earlier -> executor.execute(() -> awaitFinish(earlier)));
         executor.scheduleWithFixedDelay(() -> round(current), 0L, ROUND_MILLIS, TimeUnit.MILLISECONDS);
         running = Optional.of(current);
@@ -139,11 +144,13 @@ public final class SharedBuffers {
             return;
         }
         try {
-            current.sync().round(now);
+            for (SharedBufferSync sync : current.syncs()) {
+                sync.round(now);
+            }
             if (health.failing) {
                 health.failing = false;
-                log.info(LogTopic.DETECTION, "Shared buffer: Redis is back, " + current.sync().tracked()
-                        + " player(s) in sync");
+                int tracked = current.syncs().stream().mapToInt(SharedBufferSync::tracked).sum();
+                log.info(LogTopic.DETECTION, "Shared buffer: Redis is back, " + tracked + " buffer(s) in sync");
             }
         } catch (IOException | RuntimeException failure) {
             health.retryAt = now + RETRY_MILLIS;
@@ -158,7 +165,9 @@ public final class SharedBuffers {
 
     private void finish(Running current) {
         try {
-            current.sync().finish();
+            for (SharedBufferSync sync : current.syncs()) {
+                sync.finish();
+            }
         } catch (IOException | RuntimeException failure) {
             log.warn(LogTopic.DETECTION, "Shared buffer: last buffers not saved: " + failure.getMessage());
         } finally {
@@ -169,7 +178,7 @@ public final class SharedBuffers {
     private record Setup(SharedBufferSettings settings, String family) {
     }
 
-    private record Running(Setup setup, BufferStore store, SharedBufferSync sync,
+    private record Running(Setup setup, BufferStore store, List<SharedBufferSync> syncs,
                            ScheduledExecutorService executor, Health health, AtomicBoolean woken) {
     }
 

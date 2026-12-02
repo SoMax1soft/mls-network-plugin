@@ -22,10 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SharedBufferSync {
 
     static final int FETCH_BATCH = 512;
-    // A proxy joins the next server before it drops the last one, so the last server's
-    // leave write may land just after the player shows up here.
     static final long ADOPT_GRACE_MILLIS = 1000L;
 
+    private final String scope;
     private final SuspectRoster roster;
     private final ViolationLedger ledger;
     private final BufferStore store;
@@ -35,12 +34,14 @@ public final class SharedBufferSync {
     private final Map<UUID, Sighting> arriving = new HashMap<>();
     private final Set<UUID> departures = ConcurrentHashMap.newKeySet();
 
-    public SharedBufferSync(SuspectRoster roster, ViolationLedger ledger, BufferStore store, long keepMillis) {
-        this(roster, ledger, store, keepMillis, ADOPT_GRACE_MILLIS);
+    public SharedBufferSync(String scope, SuspectRoster roster, ViolationLedger ledger, BufferStore store,
+                            long keepMillis) {
+        this(scope, roster, ledger, store, keepMillis, ADOPT_GRACE_MILLIS);
     }
 
-    SharedBufferSync(SuspectRoster roster, ViolationLedger ledger, BufferStore store, long keepMillis,
+    SharedBufferSync(String scope, SuspectRoster roster, ViolationLedger ledger, BufferStore store, long keepMillis,
                      long graceMillis) {
+        this.scope = scope;
         this.roster = roster;
         this.ledger = ledger;
         this.store = store;
@@ -90,7 +91,7 @@ public final class SharedBufferSync {
             });
         }
         try {
-            store.write(last);
+            store.write(scope, last);
         } catch (IOException failure) {
             leaving.stream().filter(known::containsKey).forEach(departures::add);
             throw failure;
@@ -112,7 +113,8 @@ public final class SharedBufferSync {
         }
         for (int from = 0; from < newcomers.size(); from += FETCH_BATCH) {
             List<SuspectRecord> batch = newcomers.subList(from, Math.min(newcomers.size(), from + FETCH_BATCH));
-            Map<UUID, Optional<SharedEntry>> stored = store.fetch(batch.stream().map(SuspectRecord::id).toList());
+            List<UUID> ids = batch.stream().map(SuspectRecord::id).toList();
+            Map<UUID, Optional<SharedEntry>> stored = store.fetch(scope, ids);
             for (SuspectRecord record : batch) {
                 Optional<SharedEntry> remote = stored.getOrDefault(record.id(), Optional.empty());
                 Sighting sighting = arriving.remove(record.id());
@@ -138,7 +140,7 @@ public final class SharedBufferSync {
                 marks.put(record.id(), handing.mark());
             }
         }
-        store.write(changed);
+        store.write(scope, changed);
         marks.forEach((player, mark) -> known.put(player, new Written(mark, nowMillis)));
     }
 
@@ -147,7 +149,6 @@ public final class SharedBufferSync {
         ledger.restore(record.id(), current -> stored.offenceLevel() + current - seen.level());
     }
 
-    // The mark of what Redis holds after adoption, so the next round writes only what differs from it.
     private Mark alreadyStored(SuspectRecord record, Optional<SharedEntry> remote, Sighting seen) {
         Mark now = mark(record);
         if (remote.isEmpty()) {
@@ -165,8 +166,6 @@ public final class SharedBufferSync {
         return new Mark(local.buffer(), ledger.level(record.id()), local.revision(), local.checked());
     }
 
-    // One consistent read of the record, so the entry written and the mark kept for it agree.
-    // Damage-reduction stages are left out: the next server applies its own reduction again.
     private Handing handing(SuspectRecord record) {
         Handoff handoff = record.handoff();
         int level = ledger.level(record.id());
@@ -181,7 +180,6 @@ public final class SharedBufferSync {
     private record Handing(SharedEntry entry, Mark mark) {
     }
 
-    // Cheap stand-in for an entry: the check history only changes together with the revision.
     private record Mark(double buffer, int level, long revision, boolean checked) {
 
         static final Mark UNWRITTEN = new Mark(Double.NaN, -1, Long.MIN_VALUE, true);

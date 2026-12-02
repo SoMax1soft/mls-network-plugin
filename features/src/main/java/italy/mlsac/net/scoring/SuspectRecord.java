@@ -116,8 +116,6 @@ public final class SuspectRecord {
         return new Handoff(buffer, historyRevision, trail(), latches.firedNames());
     }
 
-    // Takes the buffer, checks and fired steps the player brought from another server, keeping what
-    // they gained here since `seen` was taken.
     public synchronized void carryOver(double storedBuffer, CheckTrail stored, Set<String> firedLatches,
                                        RecordMark seen) {
         double gained = buffer - seen.buffer();
