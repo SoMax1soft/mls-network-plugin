@@ -38,6 +38,19 @@ server-identity:
     # Send alerts and punishments to the dashboard, Discord and Telegram.
     events-enabled: true
     alert-threshold: 0.80
+  shared-buffer:
+    # Keep the buffer and violation level when a player moves between servers of the same family
+    # (BungeeCord, Velocity). Every server of the family needs the same Redis.
+    enabled: false
+    # How long a player's buffer is kept after they leave.
+    keep-minutes: 15
+    redis:
+      host: "127.0.0.1"
+      port: 6379
+      username: ""
+      password: ""
+      database: 0
+      ssl: false
 
 performance:
   # Wall (line of sight) checks per second for Ultra: 10 or 20. 10 halves the cost with the same detection.

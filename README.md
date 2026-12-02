@@ -38,6 +38,28 @@ PacketEvents is bundled — nothing else to install. WorldGuard is optional (reg
 
 Full guide: [mlsac.net/wiki](https://mlsac.net/wiki/start/install).
 
+## Networks (BungeeCord, Velocity)
+
+Each server keeps a player's buffer, violation level and check history (the AVG on the nametag) in memory, so
+moving to another server used to start them from zero. The FLARE buffer is carried the same way. To carry them across the network, give every server the same `server-identity.family`, point
+them at one Redis and turn on `server-identity.shared-buffer` in `plugins/MLSAC/config.yml`:
+
+```yaml
+server-identity:
+  family: "my-network"
+  shared-buffer:
+    enabled: true
+    keep-minutes: 15
+    redis:
+      host: "10.0.0.5"
+      port: 6379
+      password: "…"
+```
+
+A player's buffer is read from Redis when they join and written back as it changes (every half second at most)
+and when they leave. Redis work runs on its own thread; while Redis is down, buffers stay local and sync again
+once it is back.
+
 ## Building from source
 
 ```bash
@@ -98,6 +120,28 @@ PacketEvents уже внутри — больше ничего ставить н
 4. Модели, наказания и меню настраиваются во вкладке **«Конфиги»** на mlsac.net.
 
 Подробно: [mlsac.net/wiki](https://mlsac.net/wiki/start/install).
+
+## Сети (BungeeCord, Velocity)
+
+Каждый сервер хранит буфер, уровень нарушений и историю проверок игрока (AVG на нике) у себя в памяти, поэтому
+при переходе на другой сервер они начинались с нуля. Буфер FLARE переносится так же. Чтобы они переходили вместе с игроком, задай всем серверам один `server-identity.family`,
+подключи их к одному Redis и включи `server-identity.shared-buffer` в `plugins/MLSAC/config.yml`:
+
+```yaml
+server-identity:
+  family: "my-network"
+  shared-buffer:
+    enabled: true
+    keep-minutes: 15
+    redis:
+      host: "10.0.0.5"
+      port: 6379
+      password: "…"
+```
+
+Буфер игрока читается из Redis при входе и записывается обратно при изменении (не чаще раза в полсекунды) и при
+выходе. Работа с Redis идёт в отдельном потоке; пока Redis недоступен, буферы остаются локальными и снова
+синхронизируются, когда он вернётся.
 
 ## Сборка из исходников
 

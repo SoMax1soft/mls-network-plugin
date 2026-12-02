@@ -17,6 +17,7 @@ public final class CoreSettingsReader {
 
     private final CommandGuardReader guard = new CommandGuardReader();
     private final BadPacketSettingsReader badPackets = new BadPacketSettingsReader();
+    private final SharedBufferReader sharedBuffer = new SharedBufferReader();
 
     public Result read(ConfigTree file) {
         List<String> warnings = new ArrayList<>();
@@ -32,7 +33,8 @@ public final class CoreSettingsReader {
                 bool(file, "server-identity.reporting.events-enabled", true),
                 threshold(file));
         return new Result(new CoreSettings(debug, language, accessKey, preset.selection(), identity,
-                guard.read(file, warnings), badPackets.read(file, warnings), wallChecks(file)), warnings);
+                guard.read(file, warnings), badPackets.read(file, warnings), wallChecks(file),
+                sharedBuffer.read(file, warnings)), warnings);
     }
 
     private static int wallChecks(ConfigTree file) {

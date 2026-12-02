@@ -26,7 +26,11 @@ public final class LocalConfigFile {
     private static final List<String> PRESERVED_ON_MIGRATION = List.of("language", "debug", API_KEY,
             "remote-config.preset", "server-identity.name", "server-identity.family",
             "server-identity.interserver.enabled", "server-identity.reporting.events-enabled",
-            "server-identity.reporting.alert-threshold", "command-guard.enabled", "command-guard.mode",
+            "server-identity.reporting.alert-threshold", "server-identity.shared-buffer.enabled",
+            "server-identity.shared-buffer.keep-minutes", "server-identity.shared-buffer.redis.host",
+            "server-identity.shared-buffer.redis.port", "server-identity.shared-buffer.redis.username",
+            "server-identity.shared-buffer.redis.password", "server-identity.shared-buffer.redis.database",
+            "server-identity.shared-buffer.redis.ssl", "command-guard.enabled", "command-guard.mode",
             "command-guard.extra-allowed-roots", "command-guard.max-commands-per-minute",
             "command-guard.max-commands-per-player-per-minute", "command-guard.max-same-command-burst",
             "command-guard.burst-pause-minutes", "performance.wall-checks-per-second");
