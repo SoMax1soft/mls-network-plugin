@@ -77,6 +77,7 @@ final class FeatureRhythm {
     }
 
     void stop() {
+        wiring.sharedBuffers.stop();
         wiring.crystal.stop();
         subscriptions.forEach(Subscription::cancel);
         subscriptions.clear();
@@ -90,7 +91,6 @@ final class FeatureRhythm {
         wiring.removalLog.clear();
         wiring.verdicts.clear();
         wiring.badPackets.clear();
-        wiring.sharedBuffers.stop();
         wiring.roster.clear();
     }
 

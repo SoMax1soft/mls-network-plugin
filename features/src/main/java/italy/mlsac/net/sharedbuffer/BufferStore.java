@@ -9,9 +9,9 @@ import java.util.UUID;
 
 public interface BufferStore extends AutoCloseable {
 
-    Map<UUID, Optional<SharedEntry>> fetch(List<UUID> players) throws IOException;
+    Map<UUID, Optional<SharedEntry>> fetch(String scope, List<UUID> players) throws IOException;
 
-    void write(Map<UUID, SharedEntry> entries) throws IOException;
+    void write(String scope, Map<UUID, SharedEntry> entries) throws IOException;
 
     @Override
     void close();

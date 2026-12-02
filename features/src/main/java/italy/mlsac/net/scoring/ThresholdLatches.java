@@ -40,7 +40,6 @@ public final class ThresholdLatches {
         return names;
     }
 
-    // Marks as already fired what fired on another server, so the same step does not fire twice.
     public synchronized void carryOver(Set<String> names) {
         names.forEach(name -> fired.put(name, Boolean.TRUE));
     }

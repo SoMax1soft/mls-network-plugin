@@ -42,25 +42,36 @@ class RedisBufferStoreTest {
     void entriesAreWrittenWithTheKeepTimeAndReadBack() throws Exception {
         redis = new FakeRedis("secret");
         try (RedisBufferStore store = new RedisBufferStore(settings("", "secret", 2), "network")) {
-            store.write(Map.of(player, new SharedEntry(4.25, 3)));
-            Map<UUID, Optional<SharedEntry>> found = store.fetch(List.of(player, other));
+            store.write("", Map.of(player, new SharedEntry(4.25, 3)));
+            Map<UUID, Optional<SharedEntry>> found = store.fetch("", List.of(player, other));
             assertEquals(Optional.of(new SharedEntry(4.25, 3)), found.get(player));
             assertEquals(Optional.empty(), found.get(other));
-            store.write(Map.of(player, SharedEntry.EMPTY));
-            assertEquals(Optional.of(SharedEntry.EMPTY), store.fetch(List.of(player)).get(player));
+            store.write("", Map.of(player, SharedEntry.EMPTY));
+            assertEquals(Optional.of(SharedEntry.EMPTY), store.fetch("", List.of(player)).get(player));
         }
         assertTrue(redis.commands.contains(List.of("AUTH", "secret")));
         assertTrue(redis.commands.contains(List.of("SELECT", "2")));
-        assertTrue(redis.commands.contains(List.of("SET", "mlsac:buffer:{network}:" + player, "3;4.25;3;0.0;0;FALLING;;", "PX",
-                Long.toString(Duration.ofMinutes(15).toMillis()))));
+        assertTrue(redis.commands.contains(List.of("SET", "mlsac:buffer:{network}:" + player,
+                "3;4.25;3;0.0;0;FALLING;;", "PX", Long.toString(Duration.ofMinutes(15).toMillis()))));
         assertTrue(redis.commands.stream().noneMatch(command -> command.get(0).equals("DEL")));
+    }
+
+    @Test
+    void scopesKeepTheirOwnKeys() throws Exception {
+        redis = new FakeRedis("");
+        try (RedisBufferStore store = new RedisBufferStore(settings("", "", 0), "network")) {
+            store.write("crystal", Map.of(player, new SharedEntry(2.0, 1)));
+            assertEquals(Optional.empty(), store.fetch("", List.of(player)).get(player));
+            assertEquals(Optional.of(new SharedEntry(2.0, 1)), store.fetch("crystal", List.of(player)).get(player));
+        }
+        assertTrue(redis.values.containsKey("mlsac:buffer:{network}:crystal:" + player));
     }
 
     @Test
     void aclUsersSendTheirName() throws Exception {
         redis = new FakeRedis("pw");
         try (RedisBufferStore store = new RedisBufferStore(settings("mlsac", "pw", 0), "default")) {
-            store.fetch(List.of(player));
+            store.fetch("", List.of(player));
         }
         assertTrue(redis.commands.contains(List.of("AUTH", "mlsac", "pw")));
         assertTrue(redis.commands.stream().noneMatch(command -> command.get(0).equals("SELECT")));
@@ -70,7 +81,7 @@ class RedisBufferStoreTest {
     void aWrongPasswordIsAnError() throws Exception {
         redis = new FakeRedis("right");
         try (RedisBufferStore store = new RedisBufferStore(settings("", "wrong", 0), "default")) {
-            IOException failure = assertThrows(IOException.class, () -> store.fetch(List.of(player)));
+            IOException failure = assertThrows(IOException.class, () -> store.fetch("", List.of(player)));
             assertTrue(failure.getMessage().contains("AUTH refused"));
         }
     }
@@ -79,10 +90,10 @@ class RedisBufferStoreTest {
     void theStoreReconnectsAfterRedisDropsTheConnection() throws Exception {
         redis = new FakeRedis("");
         try (RedisBufferStore store = new RedisBufferStore(settings("", "", 0), "default")) {
-            store.write(Map.of(player, new SharedEntry(1.0, 0)));
+            store.write("", Map.of(player, new SharedEntry(1.0, 0)));
             redis.dropClients();
-            assertThrows(IOException.class, () -> store.fetch(List.of(player)));
-            assertEquals(Optional.of(new SharedEntry(1.0, 0)), store.fetch(List.of(player)).get(player));
+            assertThrows(IOException.class, () -> store.fetch("", List.of(player)));
+            assertEquals(Optional.of(new SharedEntry(1.0, 0)), store.fetch("", List.of(player)).get(player));
         }
     }
 
@@ -94,7 +105,7 @@ class RedisBufferStoreTest {
         }
         SharedBufferSettings closed = new SharedBufferSettings(true, 15, "127.0.0.1", port, "", "", 0, false);
         try (RedisBufferStore store = new RedisBufferStore(closed, "default")) {
-            assertThrows(IOException.class, () -> store.fetch(List.of(player)));
+            assertThrows(IOException.class, () -> store.fetch("", List.of(player)));
         }
     }
 

@@ -81,6 +81,7 @@ final class FeatureWiring {
     private static final String ANIMATION_CHANCE = "animation.random";
     private static final String RESPONSE_CLOCK = "responses.clock";
     private static final String BAD_PACKET_CLOCK = "badpackets.window";
+    private static final String CRYSTAL_BUFFER = "crystal";
 
     final LiveSettings settings;
     final Logbook log;
@@ -172,7 +173,8 @@ final class FeatureWiring {
                 core.messages(), core.players(), core.standings(), core.regions(), alertSubscribers,
                 crystalMonitorSubscribers, broadcast, desk, stage, removalLog, punishCooldown, server.consoleGate(),
                 playerThreads, log), core.config().get());
-        this.sharedBuffers = new SharedBuffers(roster, ledger, core.log(), core.clock());
+        this.sharedBuffers = new SharedBuffers(List.of(new SharedBuffers.Scope("", roster, ledger),
+                new SharedBuffers.Scope(CRYSTAL_BUFFER, crystal.roster(), crystal.ledger())), core.log(), core.clock());
         this.ports = new FeaturePorts(new StagePenalties(rungs), new StaffLines(broadcast, alertSubscribers, desk),
                 new RosterStates(roster, ledger), crystal.penalties(), crystal.states());
     }

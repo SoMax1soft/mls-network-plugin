@@ -90,7 +90,6 @@ public record SharedEntry(double buffer, int offenceLevel, CheckTrail checks, Se
         }
     }
 
-    // Plain ids such as "ultra" or "alert-step-50" are written as they are; anything else is URL-encoded.
     private static String escape(String text) {
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
