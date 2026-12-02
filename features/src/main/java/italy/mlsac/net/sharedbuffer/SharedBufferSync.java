@@ -1,6 +1,7 @@
 // Copyright (c) 2026 MLSAC. All Rights Reserved.
 package italy.mlsac.net.sharedbuffer;
 
+import italy.mlsac.net.scoring.RecordMark;
 import italy.mlsac.net.scoring.SuspectRecord;
 import italy.mlsac.net.scoring.SuspectRoster;
 import italy.mlsac.net.scoring.ViolationLedger;
@@ -79,9 +80,12 @@ public final class SharedBufferSync {
             if (written == null) {
                 continue;
             }
-            roster.retained(player).map(this::entry)
-                    .filter(entry -> !entry.empty() || !entry.equals(written.entry()))
-                    .ifPresent(entry -> last.put(player, entry));
+            roster.retained(player)
+                    .filter(record -> {
+                        Mark mark = mark(record);
+                        return !mark.empty() || !mark.equals(written.mark());
+                    })
+                    .ifPresent(record -> last.put(player, entry(record)));
         }
         try {
             store.write(last);
@@ -98,7 +102,8 @@ public final class SharedBufferSync {
             if (known.containsKey(record.id())) {
                 continue;
             }
-            Sighting sighting = arriving.computeIfAbsent(record.id(), id -> new Sighting(entry(record), nowMillis));
+            Sighting sighting = arriving.computeIfAbsent(record.id(),
+                    id -> new Sighting(record.mark(), ledger.level(id), nowMillis));
             if (nowMillis - sighting.at() >= graceMillis) {
                 newcomers.add(record);
             }
@@ -109,42 +114,71 @@ public final class SharedBufferSync {
             for (SuspectRecord record : batch) {
                 Optional<SharedEntry> remote = stored.getOrDefault(record.id(), Optional.empty());
                 Sighting sighting = arriving.remove(record.id());
-                remote.ifPresent(entry -> restore(record, entry, sighting.local()));
-                known.put(record.id(), new Written(remote.orElse(SharedEntry.EMPTY), nowMillis));
+                remote.ifPresent(entry -> restore(record, entry, sighting));
+                known.put(record.id(), new Written(alreadyStored(record, remote, sighting), nowMillis));
             }
         }
     }
 
     private void publish(List<SuspectRecord> active, long nowMillis) throws IOException {
         Map<UUID, SharedEntry> changed = new LinkedHashMap<>();
+        Map<UUID, Mark> marks = new HashMap<>();
         for (SuspectRecord record : active) {
             Written written = known.get(record.id());
             if (written == null) {
                 continue;
             }
-            SharedEntry entry = entry(record);
-            boolean stale = !entry.empty() && nowMillis - written.at() >= refreshMillis;
-            if (!entry.equals(written.entry()) || stale) {
-                changed.put(record.id(), entry);
+            Mark mark = mark(record);
+            boolean stale = !mark.empty() && nowMillis - written.at() >= refreshMillis;
+            if (!mark.equals(written.mark()) || stale) {
+                changed.put(record.id(), entry(record));
+                marks.put(record.id(), mark);
             }
         }
         store.write(changed);
-        changed.forEach((player, entry) -> known.put(player, new Written(entry, nowMillis)));
+        marks.forEach((player, mark) -> known.put(player, new Written(mark, nowMillis)));
     }
 
-    // Keeps what the player gained here since they were first seen, on top of the stored entry.
-    private void restore(SuspectRecord record, SharedEntry stored, SharedEntry seen) {
-        record.moveBuffer(current -> Math.max(0.0, stored.buffer() + current - seen.buffer()));
-        ledger.restore(record.id(), current -> stored.offenceLevel() + current - seen.offenceLevel());
+    private void restore(SuspectRecord record, SharedEntry stored, Sighting seen) {
+        record.carryOver(stored.buffer(), stored.checks(), seen.local());
+        ledger.restore(record.id(), current -> stored.offenceLevel() + current - seen.level());
+    }
+
+    // The mark of what Redis holds after adoption, so the next round writes only what differs from it.
+    private Mark alreadyStored(SuspectRecord record, Optional<SharedEntry> remote, Sighting seen) {
+        Mark now = mark(record);
+        if (remote.isEmpty()) {
+            return now.empty() ? now : Mark.UNWRITTEN;
+        }
+        SharedEntry stored = remote.get();
+        boolean sameAmounts = now.buffer() == stored.buffer() && now.level() == stored.offenceLevel();
+        boolean sameChecks = stored.checks().empty() ? !now.checked()
+                : now.revision() == seen.local().revision() + 1;
+        return sameAmounts && sameChecks ? now : Mark.UNWRITTEN;
+    }
+
+    private Mark mark(SuspectRecord record) {
+        RecordMark local = record.mark();
+        return new Mark(local.buffer(), ledger.level(record.id()), local.revision(), local.checked());
     }
 
     private SharedEntry entry(SuspectRecord record) {
-        return new SharedEntry(record.buffer(), ledger.level(record.id()));
+        return new SharedEntry(record.buffer(), ledger.level(record.id()), record.trail());
     }
 
-    private record Written(SharedEntry entry, long at) {
+    // Cheap stand-in for an entry: the check history only changes together with the revision.
+    private record Mark(double buffer, int level, long revision, boolean checked) {
+
+        static final Mark UNWRITTEN = new Mark(Double.NaN, -1, Long.MIN_VALUE, true);
+
+        boolean empty() {
+            return buffer == 0.0 && level == 0 && !checked;
+        }
     }
 
-    private record Sighting(SharedEntry local, long at) {
+    private record Written(Mark mark, long at) {
+    }
+
+    private record Sighting(RecordMark local, int level, long at) {
     }
 }

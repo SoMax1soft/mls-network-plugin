@@ -6,9 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import italy.mlsac.net.scoring.CheckTrail;
+import italy.mlsac.net.scoring.ModelResult;
 import italy.mlsac.net.scoring.SuspectKind;
 import italy.mlsac.net.scoring.SuspectRecord;
 import italy.mlsac.net.scoring.SuspectRoster;
+import italy.mlsac.net.scoring.SuspectSnapshot;
+import italy.mlsac.net.scoring.Trend;
 import italy.mlsac.net.scoring.ViolationLedger;
 import java.io.IOException;
 import java.time.Duration;
@@ -79,7 +83,7 @@ class SharedBufferSyncTest {
         lobby.leave(player);
         lobby.sync.round(500);
 
-        assertEquals(Optional.of(new SharedEntry(3.0, 0)), redis.stored(player));
+        assertEquals(Optional.of(new SharedEntry(3.0, 0)), redis.amounts(player));
         assertEquals(0, lobby.sync.tracked());
     }
 
@@ -111,7 +115,7 @@ class SharedBufferSyncTest {
         lobby.sync.round(1_500);
         onLobby.resetBuffer(0.0);
         lobby.sync.round(2_000);
-        assertEquals(Optional.of(SharedEntry.EMPTY), redis.stored(player));
+        assertEquals(Optional.of(SharedEntry.EMPTY), redis.amounts(player));
     }
 
     @Test
@@ -135,7 +139,7 @@ class SharedBufferSyncTest {
         assertEquals(5.0, back.buffer());
         duels.sync.round(2_000);
         assertEquals(0.0, back.buffer());
-        assertEquals(Optional.of(SharedEntry.EMPTY), redis.stored(player));
+        assertEquals(Optional.of(SharedEntry.EMPTY), redis.amounts(player));
     }
 
     @Test
@@ -160,7 +164,7 @@ class SharedBufferSyncTest {
         redis.down = false;
         duels.sync.round(5_000);
         assertEquals(5.0, onDuels.buffer());
-        assertEquals(Optional.of(new SharedEntry(5.0, 1)), redis.stored(player));
+        assertEquals(Optional.of(new SharedEntry(5.0, 1)), redis.amounts(player));
     }
 
     @Test
@@ -173,7 +177,7 @@ class SharedBufferSyncTest {
         assertThrows(IOException.class, () -> lobby.sync.round(500));
         redis.down = false;
         lobby.sync.round(5_000);
-        assertEquals(Optional.of(new SharedEntry(2.5, 0)), redis.stored(player));
+        assertEquals(Optional.of(new SharedEntry(2.5, 0)), redis.amounts(player));
     }
 
     @Test
@@ -182,7 +186,7 @@ class SharedBufferSyncTest {
         lobby.sync.round(0);
         onLobby.count("ultra", 0.99, before -> 1.25);
         lobby.sync.finish();
-        assertEquals(Optional.of(new SharedEntry(1.25, 0)), redis.stored(player));
+        assertEquals(Optional.of(new SharedEntry(1.25, 0)), redis.amounts(player));
         assertEquals(0, lobby.sync.tracked());
     }
 
@@ -218,7 +222,7 @@ class SharedBufferSyncTest {
         arena.sync.round(1_600);
         assertEquals(6.0, onArena.buffer());
         assertEquals(1, arena.ledger.level(player));
-        assertEquals(Optional.of(new SharedEntry(6.0, 1)), redis.stored(player));
+        assertEquals(Optional.of(new SharedEntry(6.0, 1)), redis.amounts(player));
     }
 
     @Test
@@ -233,7 +237,7 @@ class SharedBufferSyncTest {
 
         assertEquals(5.5, onArena.buffer());
         assertEquals(3, arena.ledger.level(player));
-        assertEquals(Optional.of(new SharedEntry(5.5, 3)), redis.stored(player));
+        assertEquals(Optional.of(new SharedEntry(5.5, 3)), redis.amounts(player));
     }
 
     @Test
@@ -252,7 +256,104 @@ class SharedBufferSyncTest {
 
         assertEquals(1, arena.sync.tracked());
         assertEquals(0, redis.writes);
-        assertEquals(Optional.of(new SharedEntry(4.0, 2)), redis.stored(player));
+        assertEquals(Optional.of(new SharedEntry(4.0, 2)), redis.amounts(player));
+    }
+
+    @Test
+    void theAverageAndCheckHistoryFollowThePlayer() throws Exception {
+        SuspectRecord onLobby = lobby.join(player);
+        lobby.sync.round(0);
+        onLobby.count("ultra", 0.91, before -> before + 1.0);
+        onLobby.count("pro", 0.84, before -> before + 1.0);
+        onLobby.count("fast", 0.35, before -> before - 0.5);
+        lobby.sync.round(500);
+        SuspectSnapshot before = onLobby.snapshot();
+        lobby.leave(player);
+        lobby.sync.round(1_000);
+
+        SuspectRecord onDuels = duels.join(player);
+        duels.sync.round(1_000);
+        SuspectSnapshot after = onDuels.snapshot();
+
+        assertEquals(before.modelHistory(), after.modelHistory());
+        assertEquals(before.average(), after.average());
+        assertEquals(before.lastScores(), after.lastScores());
+        assertEquals(before.lastByModel(), after.lastByModel());
+        assertEquals(before.historyByModel(), after.historyByModel());
+        assertEquals(0.35, after.latestScore());
+        assertEquals(2, after.highProbabilityCount());
+        assertEquals(Trend.FALLING, after.trend());
+        assertEquals(1.5, after.buffer());
+        assertTrue(after.historyRevision() > 0);
+        int writes = redis.writes;
+        duels.sync.round(1_500);
+        assertEquals(writes, redis.writes);
+    }
+
+    @Test
+    void checksMadeHereBeforeTheReadComeAfterTheStoredOnes() throws Exception {
+        List<ModelResult> earlier = List.of(new ModelResult("ultra", 0.9), new ModelResult("pro", 0.85));
+        redis.values.put(player, new SharedEntry(4.0, 2, new CheckTrail(earlier, 0.85, 2, Trend.RISING)));
+        Server arena = new Server(redis, SharedBufferSync.ADOPT_GRACE_MILLIS);
+        SuspectRecord onArena = arena.join(player);
+        arena.sync.round(0);
+        onArena.count("fast", 0.5, before -> before + 0.25);
+        arena.sync.round(1_000);
+
+        SuspectSnapshot after = onArena.snapshot();
+        assertEquals(List.of(new ModelResult("ultra", 0.9), new ModelResult("pro", 0.85),
+                new ModelResult("fast", 0.5)), after.modelHistory());
+        assertEquals(0.5, after.latestScore());
+        assertEquals(2, after.highProbabilityCount());
+        assertEquals(4.25, after.buffer());
+        assertEquals(after.modelHistory(), redis.stored(player).orElseThrow().checks().recent());
+    }
+
+    @Test
+    void anOldBufferOnlyEntryKeepsTheChecksMadeHere() throws Exception {
+        redis.values.put(player, new SharedEntry(3.0, 1));
+        SuspectRecord onArena = lobby.join(player);
+        onArena.count("ultra", 0.7, before -> before);
+        lobby.sync.round(0);
+
+        assertEquals(List.of(new ModelResult("ultra", 0.7)), onArena.snapshot().modelHistory());
+        assertEquals(3.0, onArena.buffer());
+        lobby.sync.round(500);
+        assertEquals(onArena.snapshot().modelHistory(), redis.stored(player).orElseThrow().checks().recent());
+    }
+
+    @Test
+    void onlyTheLastFiftyChecksTravel() throws Exception {
+        SuspectRecord onLobby = lobby.join(player);
+        lobby.sync.round(0);
+        for (int i = 0; i < CheckTrail.LIMIT + 7; i++) {
+            onLobby.count(i % 2 == 0 ? "ultra" : "pro", i / 100.0, before -> before);
+        }
+        lobby.leave(player);
+        lobby.sync.round(500);
+
+        List<ModelResult> stored = redis.stored(player).orElseThrow().checks().recent();
+        assertEquals(CheckTrail.LIMIT, stored.size());
+        assertEquals(0.07, stored.get(0).probability());
+        SuspectRecord onDuels = duels.join(player);
+        duels.sync.round(500);
+        assertEquals(onLobby.snapshot().lastScores(), onDuels.snapshot().lastScores());
+        assertEquals(onLobby.snapshot().modelHistory(), onDuels.snapshot().modelHistory());
+    }
+
+    @Test
+    void entriesWithChecksSurviveTheirTextForm() {
+        CheckTrail checks = new CheckTrail(List.of(new ModelResult("ultra", 0.9731), new ModelResult("my;od:el,x", 0.1),
+                new ModelResult("pro", 1.0E-4)), 1.0E-4, 4, Trend.RISING);
+        SharedEntry entry = new SharedEntry(12.5, 3, checks);
+        assertEquals(Optional.of(entry), SharedEntry.decode(entry.encode()));
+        assertEquals(Optional.of(new SharedEntry(2.0, 1)), SharedEntry.decode("1;2.0;1"));
+        assertEquals(Optional.empty(), SharedEntry.decode("2;1.0;1;0.5;0;SIDEWAYS;ultra:0.5"));
+        assertEquals(Optional.empty(), SharedEntry.decode("2;1.0;1;0.5;0;RISING;0.5"));
+        assertEquals(Optional.empty(), SharedEntry.decode("2;1.0;1;0.5;0;RISING;ultra:-0.5"));
+        assertEquals(Optional.empty(), SharedEntry.decode("2;1.0;1;0.5;0;RISING;ultra:0.5;x"));
+        assertEquals(Optional.empty(), SharedEntry.decode("2;1.0;1;0.5;0;RISING;"
+                + String.join(",", java.util.Collections.nCopies(CheckTrail.LIMIT + 1, "pro:0.5"))));
     }
 
     @Test
@@ -331,6 +432,10 @@ class SharedBufferSyncTest {
 
         private Optional<SharedEntry> stored(UUID id) {
             return Optional.ofNullable(values.get(id));
+        }
+
+        private Optional<SharedEntry> amounts(UUID id) {
+            return stored(id).map(entry -> new SharedEntry(entry.buffer(), entry.offenceLevel()));
         }
     }
 }

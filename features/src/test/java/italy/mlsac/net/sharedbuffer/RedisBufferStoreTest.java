@@ -51,7 +51,7 @@ class RedisBufferStoreTest {
         }
         assertTrue(redis.commands.contains(List.of("AUTH", "secret")));
         assertTrue(redis.commands.contains(List.of("SELECT", "2")));
-        assertTrue(redis.commands.contains(List.of("SET", "mlsac:buffer:{network}:" + player, "1;4.25;3", "PX",
+        assertTrue(redis.commands.contains(List.of("SET", "mlsac:buffer:{network}:" + player, "2;4.25;3;0.0;0;FALLING;", "PX",
                 Long.toString(Duration.ofMinutes(15).toMillis()))));
         assertTrue(redis.commands.stream().noneMatch(command -> command.get(0).equals("DEL")));
     }
